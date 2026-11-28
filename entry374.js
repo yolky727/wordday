@@ -14,6 +14,9 @@
   let offered = false;
   let ready = false;
   let pressing = false;
+  let selected = 0;
+  let gesture = null;
+  let suppressClick = false;
 
   function show(next) {
     if (stage() === 'world' && next !== 'world') window.WDWorld40.close();
@@ -32,7 +35,10 @@
       splashButton.disabled = !ready;
       splashButton.focus({preventScroll: true});
     }
-    if (next === 'choose') selector.querySelector('.wd40-selector').focus({preventScroll:true});
+    if (next === 'choose') {
+      selectMode(selected, false);
+      selector.querySelector('.wd40-selector').focus({preventScroll:true});
+    }
   }
 
   function moveToChooser(event) {
@@ -60,11 +66,56 @@
     }));
   }
 
+  function selectMode(index, sound = true) {
+    const changed = index !== selected;
+    selected = index;
+    buttons.forEach((button,i) => {
+      const active = i === selected;
+      button.classList.toggle('is-selected',active);
+      button.hidden = !active;
+    });
+    selector.dataset.selected = buttons[selected].dataset.entryMode;
+    if (changed && sound && typeof playFeedback === 'function') playFeedback('tap');
+  }
+
+  function startGesture(event) {
+    if (event.button !== 0 || pressing || gesture) return;
+    suppressClick = false;
+    gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, dragging:false};
+  }
+
+  function moveGesture(event) {
+    if (gesture?.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (!gesture.dragging && Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(dy)) {
+      gesture.dragging = true;
+      selector.setPointerCapture?.(event.pointerId);
+      selector.classList.add('is-dragging');
+    }
+    if (gesture.dragging) {
+      selector.style.setProperty('--mode-drag', Math.max(-44,Math.min(44,dx*.34)) + 'px');
+    }
+  }
+
+  function endGesture(event) {
+    if (gesture?.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    const swipe = event.type === 'pointerup' && Math.abs(dx) >= 35 && Math.abs(dx) > Math.abs(dy)*1.2;
+    suppressClick = gesture.dragging || swipe;
+    gesture = null;
+    selector.classList.remove('is-dragging');
+    selector.style.removeProperty('--mode-drag');
+    if (swipe) selectMode(dx < 0 ? 1 : 0);
+  }
+
   function enterMode(event) {
-    if (stage() !== 'choose' || pressing) return;
+    if (stage() !== 'choose' || pressing || (suppressClick && event.detail)) return;
     pressing = true;
     const button = event.currentTarget;
     const mode = button.dataset.entryMode;
+    selectMode(mode === 'world' ? 0 : 1, false);
     button.classList.add('is-pressed');
     if (typeof playFeedback === 'function') playFeedback('tap');
     setTimeout(() => {
@@ -85,6 +136,20 @@
       studyBack.setAttribute('aria-label','Return to mode selection');
       studyBack.title = 'Return to mode selection';
     }
+    // A pointer can start anywhere on the mode page, including outside the card.
+    selector.addEventListener('pointerdown',startGesture);
+    selector.addEventListener('pointermove',moveGesture);
+    for (const name of ['pointerup','pointercancel','lostpointercapture']) selector.addEventListener(name,endGesture);
+    selector.addEventListener('keydown',event => {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        selectMode(event.key === 'ArrowRight' ? 1 : 0);
+        buttons[selected].focus();
+      } else if (event.key === 'Enter' && event.target === selector.querySelector('.wd40-selector')) {
+        event.preventDefault();
+        buttons[selected].click();
+      }
+    });
     buttons.forEach(button => button.addEventListener('click', enterMode));
     studyBack.onclick = () => {
       if (!window.WDExpressionAudioActive && !document.querySelector('dialog[open], #wildOverlay.show')) {

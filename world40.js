@@ -24,7 +24,8 @@
   const newest = () => indices.get(records.at(-1)?.city);
   let page = 'home';
   let cityFrom = 'home';
-  let mapZoom = 1;
+  const mapView = {x:0,y:0,zoom:1};
+  let mapController;
   let resizeMap;
   const validKeys = new Set(cities.flatMap(city => city[7].map((_,index) => city[0] + ':' + index)));
 
@@ -79,11 +80,12 @@
     const [phrase, meaning, zhScope, enScope, zhUsage, enUsage, example] = item;
     const key = city[0] + ':' + index;
     const saved = bookmarks.has(key);
+    const listen = 'speechSynthesis' in window ? `<button type="button" class="wd43-icon wd44-listen" data-world-listen="${index}" aria-label="${escape(t('朗读例句：','Listen to example: ') + phrase)}">▷</button>` : '';
     return `<article class="wd40-entry" id="wdWorldPhrase${index}" tabindex="-1">
       <div><small>${escape(t(zhScope,enScope))}</small><h3 lang="en">${escape(phrase)}</h3>
        <p class="wd40-meaning" lang="zh-CN">${escape(meaning)}</p>
        <p>${escape(t(zhUsage,enUsage))}</p><blockquote lang="en">${escape(example)}</blockquote></div>
-      <button type="button" class="wd40-star" data-world-save="${key}" aria-label="${escape(t('收藏 ','Save ') + phrase)}" aria-pressed="${saved}">${saved ? '★' : '☆'}</button>
+      <div class="wd44-entry-tools">${listen}<button type="button" class="wd40-star" data-world-save="${key}" aria-label="${escape(t('收藏 ','Save ') + phrase)}" aria-pressed="${saved}">${saved ? '★' : '☆'}</button></div>
     </article>`;
   }
 
@@ -134,7 +136,7 @@
       <figure class="wd43-cover">${photoMarkup(photos[0],true)}</figure>
       <div class="wd43-titleplate">
         <div>
-          <p class="wd43-caption">${escape(place)}</p>
+          <p class="wd43-caption">${clickable ? t('今日城市','CITY OF THE DAY') + ' / ' : ''}${escape(place)}</p>
           <h1 id="wdWorldTitle" lang="en" tabindex="-1">${escape(en)}</h1>
         </div>
         ${clickable ? `<button type="button" class="wd43-icon" data-world-city="${indices.get(city[0])}" aria-label="${t('查看城市详情','Open city details')}">↗</button>`
@@ -153,22 +155,41 @@
   function mapPage() {
     return `<h1 class="wd43-page-title" id="wdWorldTitle" tabindex="-1">${t('城市地图','City map')}</h1>
       <div class="wd43-atlas-frame">
-        <div class="wd43-map-scroller" aria-label="${t('城市地图','City map')}" tabindex="0">${mapArtwork(true)}</div>
+        <div class="wd43-map-scroller" aria-label="${t('交互地图，拖动浏览或捏合缩放','Interactive map. Drag to pan or pinch to zoom.')}" tabindex="0">${mapArtwork(true)}</div>
         <div class="wd43-map-toolbar">
           <span>${t('已解锁','Unlocked')} ${records.length} / ${cities.length}</span>
           <div>
-            <button type="button" class="wd43-icon" id="wdWorldZoomOut" aria-label="${t('缩小地图','Zoom out')}" ${mapZoom===1 ? 'disabled' : ''}>−</button>
-            <button type="button" class="wd43-icon" id="wdWorldZoomIn" aria-label="${t('放大地图','Zoom in')}" ${mapZoom===3 ? 'disabled' : ''}>+</button>
+            <button type="button" class="wd43-icon" id="wdWorldLocate" aria-label="${t('定位最新城市','Locate latest city')}">⊙</button>
+            <button type="button" class="wd43-icon" id="wdWorldZoomOut" aria-label="${t('缩小地图','Zoom out')}">−</button>
+            <button type="button" class="wd43-icon" id="wdWorldMapReset" aria-label="${t('重置地图','Reset map')}"><span id="wdWorldZoomValue">100%</span></button>
+            <button type="button" class="wd43-icon" id="wdWorldZoomIn" aria-label="${t('放大地图','Zoom in')}">+</button>
           </div>
         </div>
       </div>
+      <p class="wd44-map-hint">${t('拖动浏览 · 双指缩放 · 点亮的城市可进入','Drag to pan · Pinch to zoom · Tap a lit city')}</p>
       <section class="wd43-directory" aria-label="${t('已解锁城市','Unlocked cities')}"><ul>${cityList()}</ul></section>
       <p class="wd40-credits">Natural Earth</p>`;
   }
 
+  function sceneMarkup(city, photos) {
+    const note = window.WDWorldNotes44?.[city[0]];
+    if (!note) return '';
+    const [zh,en,zhTip,enTip,first,second] = note;
+    const listen = 'speechSynthesis' in window ? `<button type="button" class="wd43-icon wd44-listen" data-world-listen="scene" aria-label="${t('朗读对话','Listen to the dialogue')}">▷</button>` : '';
+    return `<section class="wd44-fieldnote" aria-labelledby="wdWorldScene">
+      <div class="wd44-dialogue">
+        <header><div><span class="wd44-kicker">${t('当地一幕','IN CONTEXT')}</span><h2 id="wdWorldScene">${escape(t(zh,en))}</h2></div>${listen}</header>
+        <blockquote lang="en"><span>${escape(first)}</span><span>${escape(second)}</span></blockquote>
+        <p>${escape(t(zhTip,enTip))}</p>
+      </div>
+      ${photos[1] ? `<figure><button type="button" class="wd43-photo-button" data-world-photo="1" aria-label="${escape(t('放大照片：','View photo: ') + photos[1].desc)}">${photoMarkup(photos[1])}</button>
+      <figcaption>${escape(photos[1].desc)}</figcaption></figure>` : ''}
+    </section>`;
+  }
+
   function cityPage(city, photos) {
     const expressions = city[7];
-    return `${feature(city,photos,false)}
+    return `${feature(city,photos,false)}${sceneMarkup(city, photos)}
       <div class="wd40-body">
         <section class="wd40-expressions" aria-labelledby="wdWorldExpressions">
           <h2 id="wdWorldExpressions">${t('当地怎么说','Local expressions')}</h2>
@@ -176,15 +197,20 @@
           ${expressions.length > 3 ? `<details class="wd40-browser"><summary>${t('更多当地表达','More local English')}</summary>
             ${expressions.slice(3).map((item,index) => row(city,item,index+3)).join('')}</details>` : ''}
         </section>
-        <div class="wd40-photos">${photos.slice(1).map((photo,i) => `<figure>
-          <button type="button" class="wd43-photo-button" data-world-photo="${i+1}" aria-label="${escape(t('放大照片：','View photo: ') + photo.desc)}">${photoMarkup(photo)}</button>
+        <div class="wd40-photos">${photos.slice(2).map((photo,i) => `<figure>
+          <button type="button" class="wd43-photo-button" data-world-photo="${i+2}" aria-label="${escape(t('放大照片：','View photo: ') + photo.desc)}">${photoMarkup(photo)}</button>
           <figcaption lang="en">${escape(photo.desc)}</figcaption>
         </figure>`).join('')}</div>
       </div>${credits(photos)}`;
   }
 
   function homePage(city, photos) {
+    const note = window.WDWorldNotes44?.[city[0]];
     return `${feature(city,photos,true)}
+      <button type="button" class="wd44-storylink" data-world-city="${selectedCity}">
+        <span><span class="wd44-kicker">${t('当地一幕','IN CONTEXT')}</span>
+        <strong>${escape(note ? t(note[0],note[1]) : cityName(city))}</strong></span><span aria-hidden="true">↗</span>
+      </button>
       <button type="button" class="wd43-map-entry" id="wdWorldMapOpen">
         <span class="wd43-map-heading"><span><strong>${t('城市地图','City map')}</strong><small>${t('已解锁','Unlocked')} ${records.length} / ${cities.length}</small></span><span aria-hidden="true">↗</span></span>
         ${mapArtwork(false)}
@@ -199,15 +225,19 @@
     atlas.innerHTML = `<div class="wd40-world-inner" data-world-page="${page}">
       ${header()}
       ${page === 'map' ? mapPage() : page === 'city' ? cityPage(city,photos) : homePage(city,photos)}
-      <footer class="wd40-credits">WORDDAY · 4.0.3</footer>
+      <footer class="wd40-credits">WORDDAY · 4.0.4</footer>
       <dialog id="wdWorldDialog" class="wd43-dialog" aria-labelledby="wdWorldDialogTitle"></dialog>
     </div>`;
     const map = atlas.querySelector('.wd40-map');
     if (map && typeof ResizeObserver === 'function') {
-      resizeMap = new ResizeObserver(drawMap);
+      resizeMap = new ResizeObserver(() => {mapController?.paint();drawMap();});
       resizeMap.observe(map);
     }
-    updateZoom(false);
+    const viewport = atlas.querySelector('.wd43-map-scroller');
+    mapController = viewport ? window.WDAtlasMap44(viewport,mapView,{
+      in:atlas.querySelector('#wdWorldZoomIn'), out:atlas.querySelector('#wdWorldZoomOut'),
+      reset:atlas.querySelector('#wdWorldMapReset'), status:atlas.querySelector('#wdWorldZoomValue')
+    }) : null;
     drawMap();
   }
 
@@ -230,21 +260,6 @@
       row?.focus({preventScroll:true});
       row?.scrollIntoView({block:'center'});
     }
-  }
-
-  function updateZoom(center = true) {
-    const scroller = atlas.querySelector('.wd43-map-scroller');
-    if (!scroller) return;
-    const fraction = scroller.scrollWidth ? (scroller.scrollLeft + scroller.clientWidth / 2) / scroller.scrollWidth : .5;
-    const vertical = scroller.scrollHeight ? (scroller.scrollTop + scroller.clientHeight / 2) / scroller.scrollHeight : .5;
-    scroller.firstElementChild.style.width = (mapZoom * 100) + '%';
-    atlas.querySelector('#wdWorldZoomOut').disabled = mapZoom===1;
-    atlas.querySelector('#wdWorldZoomIn').disabled = mapZoom===3;
-    if (center) {
-      scroller.scrollLeft = scroller.scrollWidth * fraction - scroller.clientWidth / 2;
-      scroller.scrollTop = scroller.scrollHeight * vertical - scroller.clientHeight / 2;
-    }
-    drawMap();
   }
 
   function showDialog(title, markup) {
@@ -324,7 +339,8 @@
     records = [];
     page = 'home';
     cityFrom = 'home';
-    mapZoom = 1;
+    Object.assign(mapView, {x:0,y:0,zoom:1});
+    mapController = null;
     gate('checking');
     try {
       const id = await window.WDOnline?.worldAccount();
@@ -360,7 +376,8 @@
     records = [];
     page = 'home';
     cityFrom = 'home';
-    mapZoom = 1;
+    Object.assign(mapView, {x:0,y:0,zoom:1});
+    mapController = null;
     resizeMap?.disconnect();
     atlas.replaceChildren();
   }
@@ -397,6 +414,19 @@
     const target = event.target.closest('button');
     if (!target || target.disabled || target.type === 'submit') return;
     const dialog = atlas.querySelector('#wdWorldDialog');
+    if (target.dataset.worldListen !== undefined) {
+      const city = cities[selectedCity];
+      const note = window.WDWorldNotes44?.[city[0]];
+      const value = target.dataset.worldListen === 'scene' ? note?.slice(4,6).join(' ') : city[7][Number(target.dataset.worldListen)]?.[6];
+      if (!value || !('speechSynthesis' in window)) return;
+      const utterance = new SpeechSynthesisUtterance(value);
+      const region = {'United Kingdom':'GB','Ireland':'IE','United States':'US','Canada':'CA','Australia':'AU','New Zealand':'NZ','Singapore':'SG','China':'HK','South Africa':'ZA'}[city[3]];
+      utterance.lang = 'en-' + (region || 'GB');
+      utterance.rate = .92;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(utterance);
+      return;
+    }
     tapFeedback();
     if (target.id === 'wdWorldBack') window.WDEntry374.toModes();
     if (target.id === 'wdWorldUp') {
@@ -408,9 +438,12 @@
     if (target.id === 'wdWorldRetry') open();
     if (target.id === 'wdWorldSaved') showSaved();
     if (target.id === 'wdWorldDialogClose') dialog?.close();
-    if (target.id === 'wdWorldZoomIn' || target.id === 'wdWorldZoomOut') {
-      mapZoom = Math.min(3, Math.max(1, mapZoom + (target.id === 'wdWorldZoomIn' ? 1 : -1)));
-      updateZoom();
+    if (target.id === 'wdWorldZoomIn') mapController?.zoomTo(mapView.zoom*1.5);
+    if (target.id === 'wdWorldZoomOut') mapController?.zoomTo(mapView.zoom/1.5);
+    if (target.id === 'wdWorldMapReset') mapController?.zoomTo(1);
+    if (target.id === 'wdWorldLocate') {
+      const city = cities[newest()];
+      if (city) mapController?.centerOn(...project(city[6],city[5]));
     }
     if (target.dataset.worldPhoto !== undefined) showPhoto(Number(target.dataset.worldPhoto));
     if (target.dataset.worldCity !== undefined) {
