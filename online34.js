@@ -10,13 +10,38 @@ function uid(){if(session?.user?.id)return session.user.id;try{return JSON.parse
 try{const cached=JSON.parse(localStorage.getItem(cacheKey)||'null');if(cached?.uid&&cached.uid===uid())dashboard=cached.data}catch{}
 function setDashboard(value){dashboard=value;loadedAt=Date.now();try{localStorage.setItem(cacheKey,JSON.stringify({uid:uid(),at:loadedAt,data:value}))}catch{}window.WDProfile34?.accept(value.profile);document.dispatchEvent(new Event('wd35online')); if(dialog.open)connectLive();}
 
-function persist(s){session=s;if(s)localStorage.setItem(key,JSON.stringify(s));else {localStorage.removeItem(key);localStorage.removeItem(cacheKey);live?.stop();liveKey='';}}
+function persist(s){const prior=uid();session=s;if(s)localStorage.setItem(key,JSON.stringify(s));else {localStorage.removeItem(key);localStorage.removeItem(cacheKey);live?.stop();liveKey='';}if(prior!==uid())document.dispatchEvent(new Event('wordday:account-change'));}
 function keepRoom(r){const old=room;if(r?.serverTime)serverOffset=r.serverTime-Date.now();room=r;roomId=r?.closed?'':r?.id||'';if(roomId)localStorage.setItem(roomKey,roomId);else localStorage.removeItem(roomKey);if(r?.game&&old?.game){if(r.game.history.length>old.game.history.length){const h=r.game.history.at(-1);window.WD28CardFX?.sound(h.winner<0?'roundDraw':h.winner===r.side?'roundWin':'roundLoss')}else if(r.game.skillsLeft<old.game.skillsLeft)window.WD28CardFX?.sound('skill');else if(r.game.ownCard?.id!==old.game.ownCard?.id||r.game.enemyCard?.id!==old.game.enemyCard?.id)window.WD28CardFX?.sound('play');}connectLive();schedule();}
 function schedule(){clearTimeout(autoTimer);if(!dialog.open||!room?.game||room.game.finished||document.hidden)return;const when=room.phase==='report'?room.advanceAt:room.autoAt||room.game.deadline;if(!when)return;const id=roomId,version=room.version;autoTimer=setTimeout(()=>{if(roomId===id&&room?.version===version)refresh()},Math.max(80,when-Date.now()-serverOffset+80));}
 function connectLive(){if(!session||!dialog.open||!uid()||!configOK)return;const topics=['wd34-user:'+uid(),...(roomId?['wd34-room:'+roomId]:[])],signature=topics.join('|');if(signature===liveKey)return;live?.stop();liveKey=signature;live=new window.WDRealtime34({url:C.url,key:C.publishableKey,token,onStatus(status){connection=status;const el=dialog.querySelector('[data-live-status]');if(el)el.textContent=status==='live'?'已连接':status==='fallback'?'重连中':'连接中';},onChange(event){if(!dialog.open)return;if(room&&event.topic?.includes('wd34-user:')&&!event.resync)return;if(busy||polling){needsSync=true;return}refresh()}});live.connect(topics);}
 const hash=new URLSearchParams(location.hash.slice(1));if(hash.get('access_token')&&configOK){persist({access_token:hash.get('access_token'),refresh_token:hash.get('refresh_token'),expires_at:Math.floor(Date.now()/1000)+Number(hash.get('expires_in')||3600)});recovery=hash.get('type')==='recovery';history.replaceState(null,'',location.pathname+location.search);}
 async function raw(path,body,access){const r=await fetch(C.url.replace(/\/$/,'')+path,{method:'POST',headers:{apikey:C.publishableKey,'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});const d=await r.json();if(!r.ok)throw Object.assign(new Error(d.error_description||d.msg||d.error||'请求未完成'),{status:r.status});return d;}
-async function token(){if(session?.access_token&&session.expires_at>Date.now()/1000+60)return session.access_token;if(!session?.refresh_token)throw Object.assign(new Error('请先登录'),{status:401});if(!refreshing)refreshing=raw('/auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh_token}).then(s=>{persist({...s,expires_at:s.expires_at||Math.floor(Date.now()/1000)+s.expires_in});return s.access_token}).finally(()=>refreshing=null);return refreshing;}
+async function token(){if(session?.access_token&&session.expires_at>Date.now()/1000+60)return session.access_token;if(!session?.refresh_token)throw Object.assign(new Error('请先登录'),{status:401});if(!refreshing){const refreshToken=session.refresh_token;refreshing=raw('/auth/v1/token?grant_type=refresh_token',{refresh_token:refreshToken}).then(s=>{if(session?.refresh_token!==refreshToken)throw Object.assign(new Error('账号已切换'),{status:401});persist({...s,expires_at:s.expires_at||Math.floor(Date.now()/1000)+s.expires_in});return s.access_token}).finally(()=>refreshing=null);}return refreshing;}
+async function worldAccount(){
+ if(!configOK||!session||recovery)return null;
+ let access;
+ try{access=await token()}catch(error){
+  if([400,401,403].includes(error.status))return null;
+  throw error;
+ }
+ const response=await fetch(C.url.replace(/\/$/,'')+'/auth/v1/user',{
+  headers:{apikey:C.publishableKey,Authorization:'Bearer '+access},
+  cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined
+ });
+ if(response.status===401||response.status===403)return null;
+ if(!response.ok)throw Error('Account verification failed');
+ const user=await response.json();
+ return session?.access_token===access&&typeof user.id==='string'&&user.id===uid()?user.id:null;
+}
+async function worldSignIn(email,password){
+ if(!configOK)throw Error('Online service unavailable');
+ const account=await raw('/auth/v1/token?grant_type=password',{email,password});
+ const prior=uid();
+ const next={...account,expires_at:account.expires_at||Math.floor(Date.now()/1000)+account.expires_in};
+ recovery=false;
+ if(prior!==account.user?.id){dashboard=null;room=null;roomId='';localStorage.removeItem(roomKey);localStorage.removeItem(cacheKey);}
+ persist(next);
+}
 async function api(action,extra={}){const a=await token();return (await raw('/functions/v1/'+C.functionName,{action,...extra},a)).data;}
 const button=(action,label,attrs='',primary=false)=>'<button type="button" class="'+(primary?'':'secondary')+'" data-online="'+action+'" '+attrs+'>'+label+'</button>';
 function form(action,inputs,label){return '<form data-online-form="'+action+'" class="online-form">'+inputs+'<button type="submit">'+label+'</button></form>'}
@@ -67,8 +92,8 @@ dialog.addEventListener('click',e=>{const b=e.target.closest('[data-online]');if
  });});
 setInterval(()=>{if(!dialog.open||document.hidden||busy||!session||recovery||!configOK)return;clock();const interval=room?(live?.healthy?20000:2500):(live?.healthy?45000:15000);if(Date.now()-lastPoll<interval)return;if(!room&&dialog.contains(document.activeElement)&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;lastPoll=Date.now();refresh()},1000);
 window.addEventListener('online',()=>{if(dialog.open&&session)refresh()});
-window.addEventListener('storage',e=>{if(e.key===key){try{session=JSON.parse(e.newValue)}catch{session=null}room=null;dashboard=null;if(dialog.open)paint()}});
+window.addEventListener('storage',e=>{if(e.key===key){const prior=uid();try{session=JSON.parse(e.newValue)}catch{session=null}room=null;dashboard=null;if(prior!==uid())document.dispatchEvent(new Event('wordday:account-change'));if(dialog.open)paint()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){live?.stop();liveKey='';clearTimeout(autoTimer)}else if(dialog.open){connectLive();refresh();schedule()}});dialog.addEventListener('close',()=>{if(dialog.open)return;live?.stop();liveKey='';clearTimeout(autoTimer)});
 const personal=document.getElementById('personal');if(personal){const box=document.createElement('section');box.className='panel online-entry friends34-entry';box.id='friendsEntry34';box.innerHTML='<div><span class="wd271-kicker">FRIENDS</span><h2>好友</h2></div><button type="button" data-online-open>打开 →</button>';document.getElementById('personalShortcuts')?.before(box)}
-const installBattle=()=>{const b=document.getElementById('enterBattle28');if(b&&!document.getElementById('online33Battle')){const x=document.createElement('button');x.id='online33Battle';x.className='secondary';x.textContent='好友对战';x.onclick=open;b.after(x)}};installBattle();document.addEventListener('wd28badges',installBattle);document.addEventListener('click',e=>{if(e.target.closest('[data-online-open]'))open()});window.WDOnline={open,close:()=>{dialog.close();live?.stop();liveKey='';},refreshEntry:installBattle,api,reload:async()=>{setDashboard(await api('dashboard'));if(dialog.open)paint()},profile:()=>dashboard?.profile,friend:id=>dashboard?.friends?.find(f=>f.peer?.id===id)?.peer,loggedIn:()=>!!session,skills:slot=>{skillSlot=slot;skillPanel=true;paint()},play:slot=>dialog.querySelector('[data-online=play][data-slot="'+slot+'"]')?.click()};if(recovery)open();else if(session&&configOK)setTimeout(()=>{if(!dashboard)api('dashboard').then(setDashboard).catch(()=>{})},1200);
+const installBattle=()=>{const b=document.getElementById('enterBattle28');if(b&&!document.getElementById('online33Battle')){const x=document.createElement('button');x.id='online33Battle';x.className='secondary';x.textContent='好友对战';x.onclick=open;b.after(x)}};installBattle();document.addEventListener('wd28badges',installBattle);document.addEventListener('click',e=>{if(e.target.closest('[data-online-open]'))open()});window.WDOnline={open,worldAccount,worldSignIn,worldConfigured:()=>configOK,close:()=>{dialog.close();live?.stop();liveKey='';},refreshEntry:installBattle,api,reload:async()=>{setDashboard(await api('dashboard'));if(dialog.open)paint()},profile:()=>dashboard?.profile,friend:id=>dashboard?.friends?.find(f=>f.peer?.id===id)?.peer,loggedIn:()=>!!session,skills:slot=>{skillSlot=slot;skillPanel=true;paint()},play:slot=>dialog.querySelector('[data-online=play][data-slot="'+slot+'"]')?.click()};if(recovery)open();else if(session&&configOK)setTimeout(()=>{if(!dashboard)api('dashboard').then(setDashboard).catch(()=>{})},1200);
 })();

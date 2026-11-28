@@ -22,6 +22,7 @@
   let slideTimeout;
 
   function show(next) {
+    if (stage() === 'world' && next !== 'world') window.WDWorld40.close();
     root.dataset.entryStage = next;
     for (const element of document.body.children) {
       if (['SCRIPT', 'STYLE', 'LINK'].includes(element.tagName)) continue;
@@ -114,16 +115,16 @@
   function enable() {
     const en = root.lang === 'en';
     if (en) {
-      document.getElementById('wdModeTitle').textContent = 'Where to today?';
-      document.getElementById('wdModeSplash').textContent = 'Start screen';
+      document.getElementById('wdModeTitle').textContent = 'Choose a mode';
+      document.getElementById('wdModeSplash').ariaLabel = 'Return to start screen';
+      document.getElementById('wdModeSplash').title = 'Return to start screen';
       document.getElementById('wdModePrev').ariaLabel = 'Previous mode';
       document.getElementById('wdModeNext').ariaLabel = 'Next mode';
       track.ariaLabel = 'Switch modes';
-      studyBack.textContent = 'Switch mode';
-      cards[0].querySelector('h2').textContent = 'City atlas';
-      cards[0].querySelector('p').textContent = 'Explore a city and collect its local English.';
-      cards[1].querySelector('h2').textContent = 'Daily practice';
-      cards[1].querySelector('p').textContent = 'Words, expressions and your daily plan.';
+      studyBack.ariaLabel = 'Return to mode selection';
+      studyBack.title = 'Return to mode selection';
+      cards[0].querySelector('p').textContent = 'Discover a city and collect its local English.';
+      cards[1].querySelector('p').textContent = 'Words, expressions and daily practice.';
     }
     cards.forEach((card, index) => {
       const dot = document.createElement('button');
