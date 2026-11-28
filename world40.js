@@ -131,15 +131,16 @@
 
   function feature(city, photos, clickable) {
     const [, en, zh, countryEn, countryZh] = city;
-    const place = !language() && zh !== countryZh ? zh + ' · ' + countryZh : t(countryZh,countryEn);
-    return `<article class="wd43-feature">
+    const place = t(countryZh,countryEn);
+    return `<article class="wd43-feature${clickable ? ' wd45-home-feature' : ''}">
       <figure class="wd43-cover">${photoMarkup(photos[0],true)}</figure>
       <div class="wd43-titleplate">
         <div>
           <p class="wd43-caption">${clickable ? t('今日城市','CITY OF THE DAY') + ' / ' : ''}${escape(place)}</p>
           <h1 id="wdWorldTitle" lang="en" tabindex="-1">${escape(en)}</h1>
+          ${!language() ? `<p class="wd45-city-zh">${escape(zh)}</p>` : ''}
         </div>
-        ${clickable ? `<button type="button" class="wd43-icon" data-world-city="${indices.get(city[0])}" aria-label="${t('查看城市详情','Open city details')}">↗</button>`
+        ${clickable ? `<button type="button" class="wd45-city-action" data-world-city="${indices.get(city[0])}">${t('进入城市','Explore')} <span aria-hidden="true">↗</span></button>`
           : photos[0] ? `<button type="button" class="wd43-icon" data-world-photo="0" aria-label="${t('放大城市照片','View city photo')}">↗</button>` : ''}
       </div>
     </article>`;
@@ -205,13 +206,8 @@
   }
 
   function homePage(city, photos) {
-    const note = window.WDWorldNotes44?.[city[0]];
     return `${feature(city,photos,true)}
-      <button type="button" class="wd44-storylink" data-world-city="${selectedCity}">
-        <span><span class="wd44-kicker">${t('当地一幕','IN CONTEXT')}</span>
-        <strong>${escape(note ? t(note[0],note[1]) : cityName(city))}</strong></span><span aria-hidden="true">↗</span>
-      </button>
-      <button type="button" class="wd43-map-entry" id="wdWorldMapOpen">
+      <button type="button" class="wd43-map-entry wd45-home-map" id="wdWorldMapOpen">
         <span class="wd43-map-heading"><span><strong>${t('城市地图','City map')}</strong><small>${t('已解锁','Unlocked')} ${records.length} / ${cities.length}</small></span><span aria-hidden="true">↗</span></span>
         ${mapArtwork(false)}
       </button>${credits(photos)}`;
@@ -225,7 +221,7 @@
     atlas.innerHTML = `<div class="wd40-world-inner" data-world-page="${page}">
       ${header()}
       ${page === 'map' ? mapPage() : page === 'city' ? cityPage(city,photos) : homePage(city,photos)}
-      <footer class="wd40-credits">WORDDAY · 4.0.4</footer>
+      <footer class="wd40-credits">WORDDAY · 4.0.5</footer>
       <dialog id="wdWorldDialog" class="wd43-dialog" aria-labelledby="wdWorldDialogTitle"></dialog>
     </div>`;
     const map = atlas.querySelector('.wd40-map');
