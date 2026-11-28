@@ -144,7 +144,7 @@
        <div class="wd40-photos">${photos.slice(1).map(p => `<figure>${photoMarkup(p)}<figcaption lang="en">${escape(p.desc)}</figcaption></figure>`).join('')}</div>
       </div>
       ${credits(photos)}
-      <footer class="wd40-credits">WORDDAY · 4.0.1 · ${t('地图底图','Map data')}: Natural Earth</footer>
+      <footer class="wd40-credits">WORDDAY · 4.0.2 · ${t('地图底图','Map data')}: Natural Earth</footer>
     </div>`;
     renderSaved();
     resizeMap?.disconnect();

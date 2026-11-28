@@ -20,8 +20,12 @@
   let blocked = false;
   let target = null;
   let slideTimeout;
+  let settleTimeout;
+  let touching = false;
 
   function show(next) {
+    clearTimeout(settleTimeout);
+    touching = false;
     if (stage() === 'world' && next !== 'world') window.WDWorld40.close();
     root.dataset.entryStage = next;
     for (const element of document.body.children) {
@@ -73,9 +77,17 @@
     return card.offsetLeft - (track.clientWidth - card.offsetWidth) / 2;
   }
 
+  function selectWithFeedback(index) {
+    if (index === selected) return;
+    updateSelection(index);
+    if (typeof playFeedback === 'function') playFeedback('tap');
+  }
+
   function jump(index, animate = true) {
     index = Math.max(0, Math.min(cards.length - 1, index));
-    updateSelection(index);
+    clearTimeout(settleTimeout);
+    if (animate) selectWithFeedback(index);
+    else updateSelection(index);
     clearTimeout(slideTimeout);
     const smooth = animate && !reducedMotion();
     target = smooth ? index : null;
@@ -88,7 +100,7 @@
     if (target !== null && Math.abs(track.scrollLeft - offset(cards[target])) > 3) return;
     target = null;
     const distances = cards.map(card => Math.abs(track.scrollLeft - offset(card)));
-    updateSelection(distances.indexOf(Math.min(...distances)));
+    selectWithFeedback(distances.indexOf(Math.min(...distances)));
   }
 
   function enterLearning() {
@@ -104,6 +116,7 @@
 
   function enterMode() {
     if (stage() !== 'choose') return;
+    if (!touching) sync();
     if (cards[selected].dataset.entryMode === 'learning') {
       enterLearning();
     } else {
@@ -135,19 +148,36 @@
       dots.push(dot);
       card.addEventListener('click', () => {
         if (blocked) return;
+        if (!touching) sync();
         if (index === selected && target === null) enterMode();
         else jump(index);
       });
     });
-    track.addEventListener('scroll', sync, {passive: true});
+    function settleAfterScroll() {
+      clearTimeout(settleTimeout);
+      if (!touching && stage() === 'choose') settleTimeout = setTimeout(sync, 120);
+    }
+
+    track.addEventListener('scroll', settleAfterScroll, {passive: true});
     track.addEventListener('pointerdown', () => { target = null; }, {passive: true});
     let touchX = 0;
-    track.addEventListener('touchstart', event => { touchX = event.touches[0].clientX; blocked = false; }, {passive: true});
+    track.addEventListener('touchstart', event => {
+      touching = true;
+      clearTimeout(settleTimeout);
+      touchX = event.touches[0].clientX;
+      blocked = false;
+    }, {passive: true});
     track.addEventListener('touchend', event => {
+      touching = event.touches.length > 0;
+      settleAfterScroll();
       if (Math.abs(event.changedTouches[0].clientX - touchX) > 10) {
         blocked = true;
         setTimeout(() => { blocked = false; }, 280);
       }
+    }, {passive: true});
+    track.addEventListener('touchcancel', () => {
+      touching = false;
+      settleAfterScroll();
     }, {passive: true});
     selector.addEventListener('keydown', event => {
       if (!['ArrowLeft', 'ArrowRight', 'Enter', ' '].includes(event.key)) return;
