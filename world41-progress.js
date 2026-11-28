@@ -35,5 +35,5 @@
     return records;
   }
 
-  window.WDWorldProgress41 = {read, visit, storageKey};
+  window.WDWorldProgress41 = {read, visit, storageKey, localDate};
 })();

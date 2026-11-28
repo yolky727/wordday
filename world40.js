@@ -17,6 +17,8 @@
   let selectedCity = 0;
   let records = [];
   let account = null;
+  let pendingCity = false;
+  let arrival = false;
   let request = 0;
   let signingIn = null;
   const indices = new Map(cities.map((city,index) => [city[0],index]));
@@ -105,8 +107,8 @@
     return window.WDWorldPhotos?.[cities[index][0]] || [];
   }
 
-  function mapArtwork(interactive) {
-    const pins = records.map(({city}) => {
+  function mapArtwork(interactive, showPins = true) {
+    const pins = (showPins ? records : []).map(({city}) => {
       const index = indices.get(city);
       const item = cities[index];
       const [x,y] = project(item[6], item[5]);
@@ -119,24 +121,27 @@
     return `<span class="wd40-map"><canvas aria-hidden="true"></canvas>${pins}</span>`;
   }
 
-  function header() {
+  function header(hideSaved = false) {
     const isHome = page === 'home';
     const back = page === 'city' && cityFrom === 'map' ? t('返回地图','Back to map') : t('返回世界','Back to World');
     return `<header class="wd40-world-bar">
       <button type="button" class="wd43-icon" id="${isHome ? 'wdWorldBack' : 'wdWorldUp'}" aria-label="${isHome ? t('返回模式','Back to modes') : back}">←</button>
       <strong>WORLD</strong>
-      <button type="button" class="wd43-icon" id="wdWorldSaved" aria-label="${t('收藏','Saved expressions')}" aria-haspopup="dialog">☆</button>
+      ${hideSaved ? '' : `<button type="button" class="wd43-icon" id="wdWorldSaved" aria-label="${t('收藏','Saved expressions')}" aria-haspopup="dialog">☆</button>`}
     </header>`;
   }
 
   function feature(city, photos, clickable) {
     const [, en, zh, countryEn, countryZh] = city;
     const place = t(countryZh,countryEn);
+    const cover = photos[0] || window.WDWorldCovers46?.[city[0]];
+    const dateLabel = records.at(-1)?.day === progress.localDate()
+      ? t('今日','TODAY') : t('最近探索','LAST DISCOVERY');
     return `<article class="wd43-feature${clickable ? ' wd45-home-feature' : ''}">
-      <figure class="wd43-cover">${photoMarkup(photos[0],true)}</figure>
+      <figure class="wd43-cover">${photoMarkup(cover,true)}</figure>
       <div class="wd43-titleplate">
         <div>
-          <p class="wd43-caption">${clickable ? t('今日城市','CITY OF THE DAY') + ' / ' : ''}${escape(place)}</p>
+          <p class="wd43-caption">${clickable ? dateLabel + ' · ' : ''}${escape(place)}</p>
           <h1 id="wdWorldTitle" lang="en" tabindex="-1">${escape(en)}</h1>
           ${!language() ? `<p class="wd45-city-zh">${escape(zh)}</p>` : ''}
         </div>
@@ -213,15 +218,25 @@
       </button>${credits(photos)}`;
   }
 
+  function arrivalCover() {
+    return `<section class="wd46-arrival">
+      <div class="wd46-arrival-art" aria-hidden="true">${mapArtwork(false,false)}</div>
+      <div class="wd46-arrival-copy">
+        <h1 id="wdWorldTitle" tabindex="-1">${t('下一站','Next stop')}</h1>
+        <button type="button" id="wdWorldReveal">${t('揭晓城市','Reveal city')} <span aria-hidden="true">↗</span></button>
+      </div>
+    </section>`;
+  }
+
   function render() {
     if (!unlocked(selectedCity)) return;
     const city = cities[selectedCity];
     const photos = cityPhotos(selectedCity);
     resizeMap?.disconnect();
-    atlas.innerHTML = `<div class="wd40-world-inner" data-world-page="${page}">
-      ${header()}
-      ${page === 'map' ? mapPage() : page === 'city' ? cityPage(city,photos) : homePage(city,photos)}
-      <footer class="wd40-credits">WORDDAY · 4.0.5</footer>
+    atlas.innerHTML = `<div class="wd40-world-inner" data-world-page="${page}"${arrival ? ' data-world-arrival' : ''}>
+      ${header(page === 'home' && pendingCity)}
+      ${page === 'map' ? mapPage() : page === 'city' ? cityPage(city,photos) : pendingCity ? arrivalCover() : homePage(city,photos)}
+      <footer class="wd40-credits">WORDDAY · 4.0.6</footer>
       <dialog id="wdWorldDialog" class="wd43-dialog" aria-labelledby="wdWorldDialogTitle"></dialog>
     </div>`;
     const map = atlas.querySelector('.wd40-map');
@@ -235,6 +250,7 @@
       reset:atlas.querySelector('#wdWorldMapReset'), status:atlas.querySelector('#wdWorldZoomValue')
     }) : null;
     drawMap();
+    arrival = false;
   }
 
   function switchPage(next) {
@@ -289,11 +305,20 @@
 
   function gate(kind, message = '') {
     resizeMap?.disconnect();
+    if (kind === 'checking') {
+      atlas.innerHTML = `<div class="wd40-world-inner">${header(true)}
+        <section class="wd46-arrival">
+          <div class="wd46-arrival-art" aria-hidden="true">${mapArtwork(false,false)}</div>
+          <div class="wd46-arrival-copy"><h1>${t('下一站','Next stop')}</h1>
+          <p role="status">${t('正在打开地图…','Opening the atlas…')}</p></div>
+        </section>
+      </div>`;
+      drawMap();
+      return;
+    }
     const configured = window.WDOnline?.worldConfigured();
     const login = kind === 'login' && configured;
-    const subtitle = message || (kind === 'checking'
-      ? t('正在验证登录状态…','Checking your sign-in…')
-      : kind === 'retry'
+    const subtitle = message || (kind === 'retry'
         ? t('现在无法验证登录或保存进度。','Could not verify your account or save progress.')
         : !configured
           ? t('请先配置 WORDDAY 的账号服务。','The WORDDAY account service needs to be configured.')
@@ -331,43 +356,79 @@
   async function open() {
     if (window.WDEntry374?.stage !== 'world') return;
     const ticket = ++request;
-    account = null;
+    const online = window.WDOnline;
+    const current = () => ticket === request && window.WDEntry374.stage === 'world';
+    const localAccount = online?.worldSessionAccount();
+    account = localAccount;
     records = [];
+    pendingCity = false;
     page = 'home';
     cityFrom = 'home';
     Object.assign(mapView, {x:0,y:0,zoom:1});
     mapController = null;
-    gate('checking');
+    atlas.scrollTop = 0;
+    if (!localAccount) { gate('login'); return; }
+
+    function repaint() {
+      if (!current()) return;
+      const dialog = atlas.querySelector('dialog[open]');
+      if (dialog) dialog.addEventListener('close', () => { if (current()) render(); }, {once:true});
+      else render();
+    }
+
+    try { records = progress.read(localAccount); } catch {}
+    if (records.length) {
+      selectedCity = newest();
+      render();
+    } else gate('checking');
+    if (!window.WDWorldPhotos) loadPhotos().then(() => {
+      if (!current() || !window.WDWorldPhotos || !records.length || page === 'map' || pendingCity) return;
+      arrival = !!atlas.querySelector('[data-world-arrival]');
+      repaint();
+    });
+
     try {
-      const id = await window.WDOnline?.worldAccount();
-      if (ticket !== request || window.WDEntry374.stage !== 'world') return;
-      if (!id) { gate('login'); return; }
-      const claim = () => ticket === request && window.WDEntry374.stage === 'world' ? progress.visit(id) : [];
+      const id = await online.worldAccount();
+      if (!current()) return;
+      if (!id || id !== localAccount) {
+        account = null;
+        records = [];
+        gate('login');
+        return;
+      }
+      let discovered = false;
+      const claim = () => {
+        if (!current()) return [];
+        const previous = progress.read(id).length;
+        const visits = progress.visit(id);
+        discovered = visits.length > previous;
+        return visits;
+      };
       const visits = navigator.locks?.request
         ? await navigator.locks.request(progress.storageKey(id), claim)
         : claim();
-      if (ticket !== request || window.WDEntry374.stage !== 'world') return;
-      account = id;
+      if (!current()) return;
+      const lengthChanged = records.length !== visits.length;
       records = visits;
-      selectedCity = newest();
-      render();
-      if (!window.WDWorldPhotos) loadPhotos().then(() => {
-        if (ticket !== request || window.WDEntry374.stage !== 'world') return;
-        if (atlas.querySelector('dialog[open]')) {
-          atlas.querySelector('dialog').addEventListener('close', () => {
-            if (ticket === request && window.WDEntry374.stage === 'world') render();
-          }, {once:true});
-        } else render();
-      });
-      atlas.scrollTop = 0;
-      atlas.querySelector('#wdWorldTitle')?.focus({preventScroll:true});
+      if (discovered) pendingCity = true;
+      if (page === 'home') selectedCity = newest();
+      if (discovered || lengthChanged) repaint();
     } catch {
-      if (ticket === request && window.WDEntry374.stage === 'world') gate('retry');
+      if (!current()) return;
+      if (!records.length) gate('retry');
+      else if (!atlas.querySelector('.wd46-retry')) {
+        const status = document.createElement('div');
+        status.className = 'wd46-retry';
+        status.innerHTML = button('wdWorldRetry', t('重试解锁今日城市','Retry today’s discovery'));
+        atlas.querySelector('.wd40-world-bar')?.after(status);
+      }
     }
   }
 
   function close() {
     request++;
+    pendingCity = false;
+    arrival = false;
     account = null;
     records = [];
     page = 'home';
@@ -430,6 +491,11 @@
       if (next === 'home') selectedCity = newest();
       switchPage(next);
     }
+    if (target.id === 'wdWorldReveal' && pendingCity) {
+      pendingCity = false;
+      arrival = true;
+      switchPage('home');
+    }
     if (target.id === 'wdWorldMapOpen') switchPage('map');
     if (target.id === 'wdWorldRetry') open();
     if (target.id === 'wdWorldSaved') showSaved();
@@ -473,8 +539,7 @@
 
   document.addEventListener('wordday:account-change', () => {
     if (window.WDEntry374?.stage !== 'world' || signingIn === request) return;
-    close();
-    gate('retry',t('账号已变更，请重新验证。','Account changed. Please verify again.'));
+    open();
   });
   window.addEventListener('storage', event => {
     if (!account || event.key !== progress.storageKey(account)) return;
