@@ -22,7 +22,9 @@
   const indices = new Map(cities.map((city,index) => [city[0],index]));
   const unlocked = index => !!cities[index] && records.some(entry => entry.city === cities[index][0]);
   const newest = () => indices.get(records.at(-1)?.city);
-  let savedOpen = false;
+  let page = 'home';
+  let cityFrom = 'home';
+  let mapZoom = 1;
   let resizeMap;
   const validKeys = new Set(cities.flatMap(city => city[7].map((_,index) => city[0] + ':' + index)));
 
@@ -77,7 +79,7 @@
     const [phrase, meaning, zhScope, enScope, zhUsage, enUsage, example] = item;
     const key = city[0] + ':' + index;
     const saved = bookmarks.has(key);
-    return `<article class="wd40-entry">
+    return `<article class="wd40-entry" id="wdWorldPhrase${index}" tabindex="-1">
       <div><small>${escape(t(zhScope,enScope))}</small><h3 lang="en">${escape(phrase)}</h3>
        <p class="wd40-meaning" lang="zh-CN">${escape(meaning)}</p>
        <p>${escape(t(zhUsage,enUsage))}</p><blockquote lang="en">${escape(example)}</blockquote></div>
@@ -97,89 +99,181 @@
       · ${t('缩放与压缩','Resized and compressed')}</li>`).join('')}</ul></details>`;
   }
 
-  function render() {
-    if (!unlocked(selectedCity)) return;
-    const city = cities[selectedCity];
-    const [id, en, zh, countryEn, countryZh,,, expressions] = city;
-    const daily = selectedCity === newest();
-    const photos = window.WDWorldPhotos?.[id] || [];
+  function cityPhotos(index) {
+    return window.WDWorldPhotos?.[cities[index][0]] || [];
+  }
+
+  function mapArtwork(interactive) {
     const pins = records.map(({city}) => {
       const index = indices.get(city);
       const item = cities[index];
-      const [x,y] = project(item[6],item[5]);
-      const name = escape(cityName(item));
-      return `<button type="button" class="wd40-pin" data-world-city="${index}" aria-current="${index === selectedCity}" aria-label="${name}" title="${name}" style="left:${x*100}%;top:${y*100}%"></button>`;
+      const [x,y] = project(item[6], item[5]);
+      const position = `style="left:${x*100}%;top:${y*100}%"`;
+      const current = index === newest();
+      return interactive
+        ? `<button type="button" class="wd40-pin" data-world-city="${index}" ${position} aria-current="${current}" aria-label="${escape(cityName(item))}" title="${escape(cityName(item))}"></button>`
+        : `<i class="wd43-pin-preview ${current ? 'current' : ''}" ${position}></i>`;
     }).join('');
-    const options = records.map(({city}) => {
+    return `<span class="wd40-map"><canvas aria-hidden="true"></canvas>${pins}</span>`;
+  }
+
+  function header() {
+    const isHome = page === 'home';
+    const back = page === 'city' && cityFrom === 'map' ? t('返回地图','Back to map') : t('返回世界','Back to World');
+    return `<header class="wd40-world-bar">
+      <button type="button" class="wd43-icon" id="${isHome ? 'wdWorldBack' : 'wdWorldUp'}" aria-label="${isHome ? t('返回模式','Back to modes') : back}">←</button>
+      <strong>WORLD</strong>
+      <button type="button" class="wd43-icon" id="wdWorldSaved" aria-label="${t('收藏','Saved expressions')}" aria-haspopup="dialog">☆</button>
+    </header>`;
+  }
+
+  function feature(city, photos, clickable) {
+    const [, en, zh, countryEn, countryZh] = city;
+    const place = !language() && zh !== countryZh ? zh + ' · ' + countryZh : t(countryZh,countryEn);
+    return `<article class="wd43-feature">
+      <figure class="wd43-cover">${photoMarkup(photos[0],true)}</figure>
+      <div class="wd43-titleplate">
+        <div>
+          <p class="wd43-caption">${escape(place)}</p>
+          <h1 id="wdWorldTitle" lang="en" tabindex="-1">${escape(en)}</h1>
+        </div>
+        ${clickable ? `<button type="button" class="wd43-icon" data-world-city="${indices.get(city[0])}" aria-label="${t('查看城市详情','Open city details')}">↗</button>`
+          : photos[0] ? `<button type="button" class="wd43-icon" data-world-photo="0" aria-label="${t('放大城市照片','View city photo')}">↗</button>` : ''}
+      </div>
+    </article>`;
+  }
+
+  function cityList() {
+    return [...records].reverse().map(({city}) => {
       const index = indices.get(city), item = cities[index];
-      return `<option value="${index}" ${index === selectedCity ? 'selected' : ''}>${escape(cityName(item))} · ${escape(t(item[4],item[3]))}</option>`;
+      return `<li><button type="button" data-world-city="${index}" class="wd43-listline"><span><strong>${escape(item[1])}</strong><small>${escape(t(item[2],item[3]))}</small></span><span aria-hidden="true">↗</span></button></li>`;
     }).join('');
-    atlas.innerHTML = `<div class="wd40-world-inner">
-      <header class="wd40-world-bar">${button('wdWorldBack',t('← 模式','← Modes'))}<strong>WORLD</strong>
-        ${button('wdWorldSaved',t('☆ 收藏','☆ Saved'))}</header>
-      <section class="wd40-saved" id="wdWorldSavedPanel" aria-labelledby="wdWorldSavedTitle" hidden>
-        <h2 id="wdWorldSavedTitle">${t('收藏的表达','Saved expressions')}</h2><div id="wdWorldSavedList"></div>
-      </section>
-      <section class="wd40-hero" aria-labelledby="wdWorldTitle">
-       ${photoMarkup(photos[0],true)}<div class="wd40-hero-copy">
-        <span>${daily ? t('最新解锁','LATEST DISCOVERY') : t('城市图鉴','CITY ATLAS')} · ${escape(t(countryZh,countryEn))}</span>
-        <h1 id="wdWorldTitle" lang="en" tabindex="-1">${escape(en)}</h1>${language() ? '' : `<p>${escape(zh)}</p>`}
-       </div>
-       <button type="button" class="wd40-read" id="wdWorldRead" aria-label="${t('阅读当地表达','Read local expressions')}" title="${t('阅读当地表达','Read local expressions')}">↓</button>
-      </section>
-      <section class="wd40-map-card" aria-labelledby="wdWorldMapTitle">
-       <div class="wd40-map-title"><h2 id="wdWorldMapTitle">${t('城市地图','City map')}</h2>${daily ? '' : button('wdWorldToday',t('最新城市','Latest'))}</div>
-       <div class="wd40-map"><canvas aria-hidden="true"></canvas>${pins}</div>
-       <p class="wd40-pin-caption">${escape(cityName(city))} · ${t('已解锁 ','Unlocked ') + records.length + ' / ' + cities.length}</p>
-       <details class="wd40-browser" id="wdWorldDirectory"><summary>${t('已解锁的城市','Unlocked cities')}</summary>
-         <select id="wdWorldCitySelect" aria-label="${t('选择城市','Select city')}">${options}</select>
-       </details>
-      </section>
+  }
+
+  function mapPage() {
+    return `<h1 class="wd43-page-title" id="wdWorldTitle" tabindex="-1">${t('城市地图','City map')}</h1>
+      <div class="wd43-atlas-frame">
+        <div class="wd43-map-scroller" aria-label="${t('城市地图','City map')}" tabindex="0">${mapArtwork(true)}</div>
+        <div class="wd43-map-toolbar">
+          <span>${t('已解锁','Unlocked')} ${records.length} / ${cities.length}</span>
+          <div>
+            <button type="button" class="wd43-icon" id="wdWorldZoomOut" aria-label="${t('缩小地图','Zoom out')}" ${mapZoom===1 ? 'disabled' : ''}>−</button>
+            <button type="button" class="wd43-icon" id="wdWorldZoomIn" aria-label="${t('放大地图','Zoom in')}" ${mapZoom===3 ? 'disabled' : ''}>+</button>
+          </div>
+        </div>
+      </div>
+      <section class="wd43-directory" aria-label="${t('已解锁城市','Unlocked cities')}"><ul>${cityList()}</ul></section>
+      <p class="wd40-credits">Natural Earth</p>`;
+  }
+
+  function cityPage(city, photos) {
+    const expressions = city[7];
+    return `${feature(city,photos,false)}
       <div class="wd40-body">
-       <section class="wd40-expressions" id="wdWorldExpressions" tabindex="-1"><h2>${t('当地怎么说','Local expressions')}</h2>
+        <section class="wd40-expressions" aria-labelledby="wdWorldExpressions">
+          <h2 id="wdWorldExpressions">${t('当地怎么说','Local expressions')}</h2>
           ${expressions.slice(0,3).map((item,index) => row(city,item,index)).join('')}
           ${expressions.length > 3 ? `<details class="wd40-browser"><summary>${t('更多当地表达','More local English')}</summary>
             ${expressions.slice(3).map((item,index) => row(city,item,index+3)).join('')}</details>` : ''}
-       </section>
-       <div class="wd40-photos">${photos.slice(1).map(p => `<figure>${photoMarkup(p)}<figcaption lang="en">${escape(p.desc)}</figcaption></figure>`).join('')}</div>
-      </div>
-      ${credits(photos)}
-      <footer class="wd40-credits">WORDDAY · 4.0.2 · ${t('地图底图','Map data')}: Natural Earth</footer>
-    </div>`;
-    renderSaved();
+        </section>
+        <div class="wd40-photos">${photos.slice(1).map((photo,i) => `<figure>
+          <button type="button" class="wd43-photo-button" data-world-photo="${i+1}" aria-label="${escape(t('放大照片：','View photo: ') + photo.desc)}">${photoMarkup(photo)}</button>
+          <figcaption lang="en">${escape(photo.desc)}</figcaption>
+        </figure>`).join('')}</div>
+      </div>${credits(photos)}`;
+  }
+
+  function homePage(city, photos) {
+    return `${feature(city,photos,true)}
+      <button type="button" class="wd43-map-entry" id="wdWorldMapOpen">
+        <span class="wd43-map-heading"><span><strong>${t('城市地图','City map')}</strong><small>${t('已解锁','Unlocked')} ${records.length} / ${cities.length}</small></span><span aria-hidden="true">↗</span></span>
+        ${mapArtwork(false)}
+      </button>${credits(photos)}`;
+  }
+
+  function render() {
+    if (!unlocked(selectedCity)) return;
+    const city = cities[selectedCity];
+    const photos = cityPhotos(selectedCity);
     resizeMap?.disconnect();
-    if (typeof ResizeObserver === 'function') {
+    atlas.innerHTML = `<div class="wd40-world-inner" data-world-page="${page}">
+      ${header()}
+      ${page === 'map' ? mapPage() : page === 'city' ? cityPage(city,photos) : homePage(city,photos)}
+      <footer class="wd40-credits">WORDDAY · 4.0.3</footer>
+      <dialog id="wdWorldDialog" class="wd43-dialog" aria-labelledby="wdWorldDialogTitle"></dialog>
+    </div>`;
+    const map = atlas.querySelector('.wd40-map');
+    if (map && typeof ResizeObserver === 'function') {
       resizeMap = new ResizeObserver(drawMap);
-      resizeMap.observe(atlas.querySelector('.wd40-map'));
+      resizeMap.observe(map);
+    }
+    updateZoom(false);
+    drawMap();
+  }
+
+  function switchPage(next) {
+    page = next;
+    render();
+    atlas.scrollTop = 0;
+    atlas.querySelector('#wdWorldTitle')?.focus({preventScroll:true});
+  }
+
+  function navigate(index, from = page, expression = null) {
+    if (!Number.isInteger(index) || !unlocked(index)) return;
+    cityFrom = from === 'city' ? cityFrom : from;
+    selectedCity = index;
+    switchPage('city');
+    if (expression !== null) {
+      const row = atlas.querySelector('#wdWorldPhrase' + expression);
+      const more = row?.closest('details');
+      if (more) more.open = true;
+      row?.focus({preventScroll:true});
+      row?.scrollIntoView({block:'center'});
+    }
+  }
+
+  function updateZoom(center = true) {
+    const scroller = atlas.querySelector('.wd43-map-scroller');
+    if (!scroller) return;
+    const fraction = scroller.scrollWidth ? (scroller.scrollLeft + scroller.clientWidth / 2) / scroller.scrollWidth : .5;
+    const vertical = scroller.scrollHeight ? (scroller.scrollTop + scroller.clientHeight / 2) / scroller.scrollHeight : .5;
+    scroller.firstElementChild.style.width = (mapZoom * 100) + '%';
+    atlas.querySelector('#wdWorldZoomOut').disabled = mapZoom===1;
+    atlas.querySelector('#wdWorldZoomIn').disabled = mapZoom===3;
+    if (center) {
+      scroller.scrollLeft = scroller.scrollWidth * fraction - scroller.clientWidth / 2;
+      scroller.scrollTop = scroller.scrollHeight * vertical - scroller.clientHeight / 2;
     }
     drawMap();
   }
 
-  function renderSaved() {
-    const panel = atlas.querySelector('#wdWorldSavedPanel');
-    const list = atlas.querySelector('#wdWorldSavedList');
-    if (!list || !panel) return;
-    panel.hidden = !savedOpen;
-    atlas.querySelector('#wdWorldSaved').setAttribute('aria-expanded', String(savedOpen));
-    if (!savedOpen) return;
-    const rows = [];
-    cities.forEach((city, cityIndex) => city[7].forEach((item, index) => {
-      if (unlocked(cityIndex) && bookmarks.has(city[0] + ':' + index)) {
-        rows.push(`<li><button type="button" class="wd40-quiet" data-world-city="${cityIndex}">
-          ${escape(item[0])} · ${escape(cityName(city))}
-        </button></li>`);
-      }
-    }));
-    list.innerHTML = rows.length ? '<ul>' + rows.join('') + '</ul>' : `<p>${t('点表达旁的星号即可收藏。','Tap the star beside an expression to save it.')}</p>`;
+  function showDialog(title, markup) {
+    const dialog = atlas.querySelector('#wdWorldDialog');
+    if (!dialog) return;
+    dialog.innerHTML = `<div class="wd43-dialog-head"><h2 id="wdWorldDialogTitle">${escape(title)}</h2>
+      <button type="button" class="wd43-icon" id="wdWorldDialogClose" aria-label="${t('关闭','Close')}">×</button></div>${markup}`;
+    dialog.showModal();
   }
 
-  function navigate(index) {
-    if (!Number.isInteger(index) || !unlocked(index)) return;
-    selectedCity = index;
-    savedOpen = false;
-    render();
-    atlas.scrollTop = 0;
-    atlas.querySelector('#wdWorldTitle').focus({preventScroll:true});
+  function showSaved() {
+    const rows = [];
+    for (const {city} of records) {
+      const cityIndex = indices.get(city);
+      const item = cities[cityIndex];
+      item[7].forEach((phrase,index) => {
+        if (!bookmarks.has(city + ':' + index)) return;
+        rows.push(`<li><button type="button" class="wd43-listline" data-world-city="${cityIndex}" data-world-phrase="${index}">
+          <span><strong>${escape(phrase[0])}</strong><small>${escape(cityName(item))}</small></span><span aria-hidden="true">↗</span></button></li>`);
+      });
+    }
+    showDialog(t('收藏的表达','Saved expressions'), rows.length ? '<ul class="wd43-saved-list">' + rows.join('') + '</ul>'
+      : `<p class="wd43-empty">${t('在城市详情里点星号收藏表达。','Tap the star next to an expression to save it.')}</p>`);
+  }
+
+  function showPhoto(index) {
+    const photo = cityPhotos(selectedCity)[index];
+    if (!photo) return;
+    showDialog(cityName(cities[selectedCity]), `<figure class="wd43-lightbox">${photoMarkup(photo)}<figcaption>${escape(photo.desc)}</figcaption></figure>`);
   }
 
   function gate(kind, message = '') {
@@ -228,7 +322,9 @@
     const ticket = ++request;
     account = null;
     records = [];
-    savedOpen = false;
+    page = 'home';
+    cityFrom = 'home';
+    mapZoom = 1;
     gate('checking');
     try {
       const id = await window.WDOnline?.worldAccount();
@@ -244,7 +340,12 @@
       selectedCity = newest();
       render();
       if (!window.WDWorldPhotos) loadPhotos().then(() => {
-        if (ticket === request && window.WDEntry374.stage === 'world') render();
+        if (ticket !== request || window.WDEntry374.stage !== 'world') return;
+        if (atlas.querySelector('dialog[open]')) {
+          atlas.querySelector('dialog').addEventListener('close', () => {
+            if (ticket === request && window.WDEntry374.stage === 'world') render();
+          }, {once:true});
+        } else render();
       });
       atlas.scrollTop = 0;
       atlas.querySelector('#wdWorldTitle')?.focus({preventScroll:true});
@@ -257,7 +358,9 @@
     request++;
     account = null;
     records = [];
-    savedOpen = false;
+    page = 'home';
+    cityFrom = 'home';
+    mapZoom = 1;
     resizeMap?.disconnect();
     atlas.replaceChildren();
   }
@@ -286,19 +389,35 @@
     } finally { if (signingIn === ticket) signingIn = null; }
   });
 
+  function tapFeedback() {
+    if (typeof playFeedback === 'function') playFeedback('tap');
+  }
+
   atlas.addEventListener('click', event => {
     const target = event.target.closest('button');
-    if (!target) return;
+    if (!target || target.disabled || target.type === 'submit') return;
+    const dialog = atlas.querySelector('#wdWorldDialog');
+    tapFeedback();
     if (target.id === 'wdWorldBack') window.WDEntry374.toModes();
-    if (target.id === 'wdWorldToday') navigate(newest());
-    if (target.id === 'wdWorldRetry') open();
-    if (target.id === 'wdWorldRead') {
-      const entries = atlas.querySelector('#wdWorldExpressions');
-      entries.focus({preventScroll:true});
-      entries.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+    if (target.id === 'wdWorldUp') {
+      const next = page === 'city' && cityFrom === 'map' ? 'map' : 'home';
+      if (next === 'home') selectedCity = newest();
+      switchPage(next);
     }
-    if (target.id === 'wdWorldSaved') { savedOpen = !savedOpen; renderSaved(); }
-    if (target.dataset.worldCity !== undefined) navigate(Number(target.dataset.worldCity));
+    if (target.id === 'wdWorldMapOpen') switchPage('map');
+    if (target.id === 'wdWorldRetry') open();
+    if (target.id === 'wdWorldSaved') showSaved();
+    if (target.id === 'wdWorldDialogClose') dialog?.close();
+    if (target.id === 'wdWorldZoomIn' || target.id === 'wdWorldZoomOut') {
+      mapZoom = Math.min(3, Math.max(1, mapZoom + (target.id === 'wdWorldZoomIn' ? 1 : -1)));
+      updateZoom();
+    }
+    if (target.dataset.worldPhoto !== undefined) showPhoto(Number(target.dataset.worldPhoto));
+    if (target.dataset.worldCity !== undefined) {
+      const phrase = target.dataset.worldPhrase;
+      if (dialog?.open) dialog.close();
+      navigate(Number(target.dataset.worldCity), page, phrase === undefined ? null : Number(phrase));
+    }
     if (target.dataset.worldSave) {
       const key = target.dataset.worldSave;
       if (!unlocked(indices.get(key.split(':')[0]))) return;
@@ -308,16 +427,16 @@
       persistBookmarks();
       target.setAttribute('aria-pressed', String(saved));
       target.textContent = saved ? '★' : '☆';
-      renderSaved();
     }
   });
   atlas.addEventListener('error', event => {
     if (event.target instanceof HTMLImageElement) event.target.hidden = true;
   }, true);
-  atlas.addEventListener('change', event => {
-    if (event.target.id === 'wdWorldCitySelect') navigate(Number(event.target.value));
+  atlas.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || atlas.querySelector('dialog[open]')) return;
+    if (page !== 'home') atlas.querySelector('#wdWorldUp')?.click();
+    else window.WDEntry374.toModes();
   });
-  atlas.addEventListener('keydown', event => { if (event.key === 'Escape') window.WDEntry374.toModes(); });
 
   function persistBookmarks() {
     try { localStorage.setItem(bookmarksKey, JSON.stringify([...bookmarks])); } catch {}
@@ -333,7 +452,9 @@
     try {
       records = progress.read(account);
       if (!unlocked(selectedCity)) selectedCity = newest();
-      if (unlocked(selectedCity)) render();
+      if (unlocked(selectedCity)) {
+        if (!atlas.querySelector('dialog[open]')) render();
+      }
       else gate('retry');
     } catch { gate('retry'); }
   });
