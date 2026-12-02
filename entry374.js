@@ -36,7 +36,8 @@
       splashButton.focus({preventScroll: true});
     }
     if (next === 'choose') {
-      selectMode(selected, false);
+      delete root.dataset.modeArrival;
+      selectMode(0, false);
       selector.querySelector('.wd40-selector').focus({preventScroll:true});
     }
   }
@@ -115,19 +116,20 @@
     pressing = true;
     const button = event.currentTarget;
     const mode = button.dataset.entryMode;
-    selectMode(mode === 'world' ? 0 : 1, false);
-    button.classList.add('is-pressed');
+    selectMode(mode === 'world' ? 1 : 0, false);
+    selector.dataset.departing = mode;
     if (typeof playFeedback === 'function') playFeedback('tap');
     setTimeout(() => {
       pressing = false;
-      button.classList.remove('is-pressed');
+      delete selector.dataset.departing;
       if (stage() !== 'choose') return;
+      root.dataset.modeArrival = mode;
       if (mode === 'learning') enterLearning();
       else {
         show('world');
         window.WDWorld40.open();
       }
-    }, reducedMotion() ? 0 : 170);
+    }, reducedMotion() ? 0 : mode === 'world' ? 300 : 175);
   }
 
   function enable() {
@@ -141,6 +143,7 @@
     selector.addEventListener('pointermove',moveGesture);
     for (const name of ['pointerup','pointercancel','lostpointercapture']) selector.addEventListener(name,endGesture);
     selector.addEventListener('keydown',event => {
+      if (pressing) return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
         selectMode(event.key === 'ArrowRight' ? 1 : 0);
