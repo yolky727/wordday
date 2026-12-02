@@ -412,8 +412,8 @@
   transform:translateX(-50%);display:flex;gap:6px;pointer-events:none;
 }
 .wd45-mode-index i {width:9px;height:3px;background:var(--muted);border-radius:9px;opacity:.45;}
-#wdModes[data-selected="world"] .wd45-mode-index i:first-child,
-#wdModes[data-selected="learning"] .wd45-mode-index i:last-child {
+#wdModes[data-selected="learning"] .wd45-mode-index i:first-child,
+#wdModes[data-selected="world"] .wd45-mode-index i:last-child {
   width:21px;background:var(--green);opacity:1;
 }
 @media(max-height:465px) {

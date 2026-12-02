@@ -251,7 +251,7 @@
     atlas.innerHTML = `<div class="wd40-world-inner" data-world-page="${page}"${treatment}${arrival ? ' data-world-arrival' : ''}>
       ${header(page === 'home' && pendingCity)}
       ${page === 'map' ? mapPage() : page === 'city' ? cityPage(city,photos) : pendingCity ? arrivalCover(city) : homePage(city,photos)}
-      <footer class="wd40-credits">WORDDAY · 4.1.0</footer>
+      <footer class="wd40-credits">WORDDAY · 4.1.1</footer>
       <dialog id="wdWorldDialog" class="wd43-dialog" aria-labelledby="wdWorldDialogTitle"></dialog>
     </div>`;
     const map = atlas.querySelector('.wd40-map');

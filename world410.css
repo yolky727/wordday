@@ -1,27 +1,24 @@
 /* Mode order and the two entry transitions. */
 #wdModes .wd43-mode[data-entry-mode="learning"] {--mode-arrive:-28px;}
 #wdModes .wd43-mode[data-entry-mode="world"] {--mode-arrive:28px;}
-#wdModes[data-selected] .wd45-mode-index i {width:9px;background:var(--muted);opacity:.45;}
-#wdModes[data-selected="learning"] .wd45-mode-index i:first-child,
-#wdModes[data-selected="world"] .wd45-mode-index i:last-child {width:21px;background:var(--green);opacity:1;}
 #wdModes[data-departing] .wd43-mode.is-selected {animation:none;pointer-events:none;}
 #wdModes[data-departing] .wd45-mode-name,
 #wdModes[data-departing] .wd45-mode-index {animation:wd410-leave .15s ease-in both;}
 #wdModes[data-departing="learning"] .wd45-mode-art i:nth-child(1) {animation:wd410-page-left .18s ease-out both;}
 #wdModes[data-departing="learning"] .wd45-mode-art i:nth-child(2) {animation:wd410-page-right .18s ease-out both;}
 #wdModes[data-departing="world"] .wd45-mode-art {animation:wd410-orbit .31s cubic-bezier(.42,.1,.86,1) both;}
-html[data-mode-arrival="learning"] .wrap {animation:wd410-study-in .22s ease-out both;}
+/* Keep the Study wrapper free of transforms so its fixed navigation uses the viewport. */
+html[data-mode-arrival="learning"] .wrap {animation:wd410-in .22s ease-out;}
 html[data-mode-arrival="world"] #wdWorld {animation:wd410-in .36s ease-out both;}
 @keyframes wd410-leave {to{opacity:0;}}
 @keyframes wd410-page-left {to{transform:rotate(-29deg) translateX(-31%);opacity:.32;}}
 @keyframes wd410-page-right {to{transform:rotate(29deg) translateX(31%);opacity:.32;}}
 @keyframes wd410-orbit {from{transform:rotate(-22deg);}to{transform:rotate(-8deg) scale(2.05);opacity:.05;}}
-@keyframes wd410-study-in {from{opacity:0;transform:translateY(7px);}to{opacity:1;transform:none;}}
 @keyframes wd410-in {from{opacity:0;}to{opacity:1;}}
 @media(prefers-reduced-motion:reduce) {
   #wdModes[data-departing] :is(.wd45-mode-art,.wd45-mode-art i,.wd45-mode-index,.wd45-mode-name) {animation:none!important;}
   html[data-mode-arrival="learning"] .wrap,
-  html[data-mode-arrival="world"] #wdWorld {animation:wd410-in .11s linear both;}
+  html[data-mode-arrival="world"] #wdWorld {animation:wd410-in .11s linear;}
 }
 
 /* The navigation stays consistent. The city decides how the images, type and paper meet. */
