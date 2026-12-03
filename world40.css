@@ -289,7 +289,6 @@
 .wd44-dialogue p {font-size:13px;line-height:1.6;margin:12px 0 0;color:var(--muted);}
 .wd44-entry-tools {display:flex;flex-wrap:wrap;gap:5px;align-content:start;justify-content:end;max-width:45px;}
 #wdWorld .wd44-listen {font-size:16px;}
-.wd44-map-hint {font-size:11px;line-height:1.45;color:var(--muted);margin:8px 0 0;}
 .wd43-map-scroller {
   position:relative;
   width:100%;

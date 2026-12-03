@@ -3,7 +3,7 @@
   'use strict';
   const radians = Math.PI / 180;
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
-  const textureWidth = 1024, textureHeight = 512;
+  const textureWidth = 2048, textureHeight = 1024;
   let landMask;
 
   function landTexture() {
@@ -35,6 +35,7 @@
     let queued = 0;
     let frame;
     let previous;
+    let pinch;
     let dragged = false;
     const pointers = new Map();
     const viewport = controls?.viewport;
@@ -42,7 +43,10 @@
     function paint() {
       const width = stage.clientWidth, height = stage.clientHeight;
       if (!width || !height) return;
-      const ratio = Math.min(1,320/Math.max(width,height));
+      const longestSide = Math.max(width,height);
+      const interactive = pointers.size > 0 && dragged;
+      const pixelRatio = Math.min(window.devicePixelRatio || 1,2.5);
+      const ratio = Math.min(pixelRatio,(interactive ? 420 : 800)/longestSide);
       const w = Math.round(width*ratio), h = Math.round(height*ratio);
       const radius = .45*Math.min(w,h)*view.zoom;
       if (!frame || frame.width !== w || frame.height !== h) {
@@ -51,26 +55,37 @@
         frame = ctx.createImageData(w,h);
       }
       const pixels = frame.data;
+      const style = getComputedStyle(stage);
+      const ocean = style.getPropertyValue('--globe-ocean').trim().split(/\s+/).map(Number);
+      const landColor = style.getPropertyValue('--globe-land').trim().split(/\s+/).map(Number);
+      const red = landColor[0]-ocean[0], green = landColor[1]-ocean[1], blue = landColor[2]-ocean[2];
       const lat = view.lat*radians, lon = view.lon*radians;
       const sinLat = Math.sin(lat), cosLat = Math.cos(lat);
+      const innerEdge = (1-1/radius)**2;
       let offset = 0;
       for (let py = 0; py < h; py++) {
         const y = (h/2 - py - .5)/radius;
         for (let px = 0; px < w; px++, offset += 4) {
           const x = (px+.5-w/2)/radius;
-          const distance = Math.hypot(x,y);
-          if (distance >= 1) { pixels[offset+3] = 0; continue; }
-          const z = Math.sqrt(1-x*x-y*y);
+          const distanceSquared = x*x+y*y;
+          if (distanceSquared >= 1) { pixels[offset+3] = 0; continue; }
+          const z = Math.sqrt(1-distanceSquared);
           const latitude = Math.asin(clamp(y*cosLat+z*sinLat,-1,1));
           const longitude = lon + Math.atan2(x,z*cosLat-y*sinLat);
-          const tx = Math.floor((longitude/(2*Math.PI)+1.5)*textureWidth)%textureWidth;
-          const ty = clamp(Math.floor((.5-latitude/Math.PI)*textureHeight),0,textureHeight-1);
-          const land = texture[(ty*textureWidth+tx)*4+3]/255;
-          const light = 25*z-19*x+11*y;
-          pixels[offset] = 19+96*land+light;
-          pixels[offset+1] = 58+90*land+light;
-          pixels[offset+2] = 74+46*land+light;
-          pixels[offset+3] = Math.min(255,(1-distance)*radius*255);
+          const tx = ((longitude/(2*Math.PI)+1.5)*textureWidth)%textureWidth;
+          const ty = clamp((.5-latitude/Math.PI)*textureHeight,0,textureHeight-1);
+          const ix = Math.floor(tx), iy = Math.floor(ty);
+          const row = iy*textureWidth, below = Math.min(iy+1,textureHeight-1)*textureWidth;
+          const nextX = (ix+1)%textureWidth, fx = tx-ix, fy = ty-iy;
+          const a = texture[(row+ix)*4+3], b = texture[(row+nextX)*4+3];
+          const c = texture[(below+ix)*4+3], d = texture[(below+nextX)*4+3];
+          const land = (a+(b-a)*fx)*(1-fy)/255+(c+(d-c)*fx)*fy/255;
+          const light = 22*z-17*x+9*y-9;
+          pixels[offset] = ocean[0]+red*land+light;
+          pixels[offset+1] = ocean[1]+green*land+light;
+          pixels[offset+2] = ocean[2]+blue*land+light;
+          pixels[offset+3] = distanceSquared < innerEdge ? 255
+            : Math.min(255,(1-Math.sqrt(distanceSquared))*radius*255);
         }
       }
       ctx.putImageData(frame,0,0);
@@ -109,37 +124,48 @@
       view.zoom = clamp(value,1,2.4);
       redraw();
     }
-    function gesture() {
+    function separation() {
       const [a,b] = pointers.values();
-      return b ? [(a[0]+b[0])/2,(a[1]+b[1])/2,Math.hypot(a[0]-b[0],a[1]-b[1])] : [...a,0];
+      return Math.hypot(a[0]-b[0],a[1]-b[1]);
     }
     if (viewport) {
       viewport.addEventListener('pointerdown', event => {
         if (event.button !== 0 || pointers.size >= 2) return;
         if (!pointers.size) dragged = false;
-        pointers.set(event.pointerId,[event.clientX,event.clientY]);
-        previous = gesture();
+        previous = [event.clientX,event.clientY];
+        pointers.set(event.pointerId,previous);
         if (pointers.size === 2) {
+          pinch = {distance:separation(),zoom:view.zoom};
           dragged = true;
           for (const id of pointers.keys()) viewport.setPointerCapture(id);
         }
       });
       viewport.addEventListener('pointermove', event => {
         if (!pointers.has(event.pointerId)) return;
-        pointers.set(event.pointerId,[event.clientX,event.clientY]);
-        const next = gesture();
+        const next = [event.clientX,event.clientY];
+        pointers.set(event.pointerId,next);
+        if (pinch) {
+          if (pointers.size === 2) {
+            const distance = separation();
+            if (pinch.distance < 5 && distance >= 5) pinch.distance = distance;
+            if (pinch.distance >= 5) zoomTo(pinch.zoom*distance/pinch.distance);
+          }
+          return;
+        }
         const dx = next[0]-previous[0], dy = next[1]-previous[1];
         if (!dragged && Math.hypot(dx,dy) < 6) return;
         if (!dragged) viewport.setPointerCapture(event.pointerId);
         dragged = true;
-        if (previous[2] > 5 && next[2] > 5) zoomTo(view.zoom*next[2]/previous[2]);
         const speed = 100/(Math.min(stage.clientWidth,stage.clientHeight)*view.zoom);
         rotate(-dx*speed,dy*speed);
         previous = next;
       });
       function release(event) {
         if (event.type === 'pointerleave' && viewport.hasPointerCapture(event.pointerId)) return;
-        if (pointers.delete(event.pointerId) && pointers.size) previous = gesture();
+        if (pointers.delete(event.pointerId) && !pointers.size) {
+          pinch = null;
+          if (dragged) redraw();
+        }
       }
       for (const name of ['pointerup','pointercancel','lostpointercapture','pointerleave']) viewport.addEventListener(name,release);
       viewport.addEventListener('click',event => {

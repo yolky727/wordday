@@ -151,9 +151,9 @@
   }
 
   function mapPage() {
-    return `<h1 class="wd43-page-title" id="wdWorldTitle" tabindex="-1">${t('世界地球仪','World globe')}</h1>
+    return `<h1 class="wd43-page-title" id="wdWorldTitle" tabindex="-1">${t('城市地图','City map')}</h1>
       <div class="wd43-atlas-frame">
-        <div class="wd43-map-scroller" aria-label="${t('交互地球仪，拖动旋转或双指缩放','Interactive globe. Drag to rotate or pinch to zoom.')}" tabindex="0">${mapArtwork(true)}</div>
+        <div class="wd43-map-scroller" aria-label="${t('城市地图，单指旋转，双指缩放','City map. Drag to rotate, pinch to zoom.')}" tabindex="0">${mapArtwork(true)}</div>
         <div class="wd43-map-toolbar">
           <span>${t('已解锁','Unlocked')} ${records.length} / ${cities.length}</span>
           <div>
@@ -164,7 +164,6 @@
           </div>
         </div>
       </div>
-      <p class="wd44-map-hint">${t('拖动旋转 · 双指缩放 · 点亮的城市可进入','Drag to rotate · Pinch to zoom · Tap a lit city')}</p>
       <section class="wd43-directory" aria-label="${t('已解锁城市','Unlocked cities')}"><ul>${cityList()}</ul></section>
       <p class="wd40-credits">Natural Earth</p>`;
   }
@@ -214,7 +213,7 @@
   function homePage(city, photos) {
     return `${feature(city,photos,true)}
       <button type="button" class="wd43-map-entry wd45-home-map" id="wdWorldMapOpen">
-        <span class="wd43-map-heading"><span><strong>${t('世界地球仪','World globe')}</strong><small>${t('已解锁','Unlocked')} ${records.length} / ${cities.length}</small></span><span aria-hidden="true">↗</span></span>
+        <span class="wd43-map-heading"><span><strong>${t('城市地图','City map')}</strong><small>${t('已解锁','Unlocked')} ${records.length} / ${cities.length}</small></span><span aria-hidden="true">↗</span></span>
         ${mapArtwork(false)}
       </button>${credits(photos)}`;
   }
@@ -242,7 +241,7 @@
     atlas.innerHTML = `<div class="wd40-world-inner" data-world-page="${page}"${treatment}${arrival ? ' data-world-arrival' : ''}>
       ${header(page === 'home' && pendingCity)}
       ${page === 'map' ? mapPage() : page === 'city' ? cityPage(city,photos) : pendingCity ? arrivalCover(city) : homePage(city,photos)}
-      <footer class="wd40-credits">WORDDAY · 4.1.2</footer>
+      <footer class="wd40-credits">WORDDAY · 4.1.3</footer>
       <dialog id="wdWorldDialog" class="wd43-dialog" aria-labelledby="wdWorldDialogTitle"></dialog>
     </div>`;
     mountGlobe();
