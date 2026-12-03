@@ -40,21 +40,21 @@
   function mountGlobe() {
     resizeMap?.disconnect();
     const stage = atlas.querySelector('.wd412-globe');
-    const viewport = atlas.querySelector('.wd43-map-scroller');
+    const viewport = stage?.closest('.wd43-map-scroller');
     mapController = null;
     if (!stage) return;
     const latest = cities[newest()];
     const initial = {lon:latest?.[6] ?? -16,lat:latest?.[5] ?? 24,zoom:1};
-    const controls = viewport ? {
-      viewport, in:atlas.querySelector('#wdWorldZoomIn'),
+    const controls = page === 'map' && viewport ? {
+      in:atlas.querySelector('#wdWorldZoomIn'),
       out:atlas.querySelector('#wdWorldZoomOut'), reset:atlas.querySelector('#wdWorldMapReset'),
       status:atlas.querySelector('#wdWorldZoomValue')
     } : null;
     if (viewport && mapView.lon === null) Object.assign(mapView,initial);
     const view = viewport ? mapView : stage.hasAttribute('data-globe-neutral')
       ? {lon:-16,lat:24,zoom:1} : initial;
-    const globe = window.WDWorldGlobe412.create(stage,view,controls);
-    if (viewport) mapController = globe;
+    const globe = window.WDWorldGlobe412.create(stage,view,viewport,controls);
+    if (controls) mapController = globe;
     if (typeof ResizeObserver === 'function') {
       resizeMap = new ResizeObserver(() => globe.paint());
       resizeMap.observe(stage);
@@ -212,10 +212,12 @@
 
   function homePage(city, photos) {
     return `${feature(city,photos,true)}
-      <button type="button" class="wd43-map-entry wd45-home-map" id="wdWorldMapOpen">
-        <span class="wd43-map-heading"><span><strong>${t('城市地图','City map')}</strong><small>${t('已解锁','Unlocked')} ${records.length} / ${cities.length}</small></span><span aria-hidden="true">↗</span></span>
-        ${mapArtwork(false)}
-      </button>${credits(photos)}`;
+      <section class="wd45-home-map">
+        <button type="button" class="wd43-map-entry" id="wdWorldMapOpen">
+          <span class="wd43-map-heading"><span><strong>${t('城市地图','City map')}</strong><small>${t('已解锁','Unlocked')} ${records.length} / ${cities.length}</small></span><span aria-hidden="true">↗</span></span>
+        </button>
+        <div class="wd43-map-scroller" tabindex="0" aria-label="${t('城市地图','City map')}">${mapArtwork(true)}</div>
+      </section>${credits(photos)}`;
   }
 
   function arrivalCover(city) {
@@ -241,7 +243,7 @@
     atlas.innerHTML = `<div class="wd40-world-inner" data-world-page="${page}"${treatment}${arrival ? ' data-world-arrival' : ''}>
       ${header(page === 'home' && pendingCity)}
       ${page === 'map' ? mapPage() : page === 'city' ? cityPage(city,photos) : pendingCity ? arrivalCover(city) : homePage(city,photos)}
-      <footer class="wd40-credits">WORDDAY · 4.1.3</footer>
+      <footer class="wd40-credits">WORDDAY · 4.1.4</footer>
       <dialog id="wdWorldDialog" class="wd43-dialog" aria-labelledby="wdWorldDialogTitle"></dialog>
     </div>`;
     mountGlobe();

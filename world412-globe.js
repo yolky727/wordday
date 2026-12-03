@@ -27,7 +27,7 @@
     return landMask;
   }
 
-  function create(stage, view, controls) {
+  function create(stage, view, viewport, controls) {
     const canvas = stage.querySelector('canvas');
     const ctx = canvas.getContext('2d');
     const pins = [...stage.querySelectorAll('[data-globe-lon]')];
@@ -38,7 +38,6 @@
     let pinch;
     let dragged = false;
     const pointers = new Map();
-    const viewport = controls?.viewport;
 
     function paint() {
       const width = stage.clientWidth, height = stage.clientHeight;
@@ -62,6 +61,8 @@
       const lat = view.lat*radians, lon = view.lon*radians;
       const sinLat = Math.sin(lat), cosLat = Math.cos(lat);
       const innerEdge = (1-1/radius)**2;
+      const gridWidth = 2.1/radius;
+      const gridPeriod = Math.PI/6;
       let offset = 0;
       for (let py = 0; py < h; py++) {
         const y = (h/2 - py - .5)/radius;
@@ -80,7 +81,11 @@
           const a = texture[(row+ix)*4+3], b = texture[(row+nextX)*4+3];
           const c = texture[(below+ix)*4+3], d = texture[(below+nextX)*4+3];
           const land = (a+(b-a)*fx)*(1-fy)/255+(c+(d-c)*fx)*fy/255;
-          const light = 22*z-17*x+9*y-9;
+          const gridLon = Math.abs(longitude-Math.round(longitude/gridPeriod)*gridPeriod)*Math.cos(latitude);
+          const gridLat = Math.abs(latitude-Math.round(latitude/gridPeriod)*gridPeriod);
+          const grid = Math.max(0,1-Math.min(gridLon,gridLat)/gridWidth);
+          const coast = 4*land*(1-land);
+          const light = 25*z-19*x+11*y + 6*grid*z + 12*coast;
           pixels[offset] = ocean[0]+red*land+light;
           pixels[offset+1] = ocean[1]+green*land+light;
           pixels[offset+2] = ocean[2]+blue*land+light;
@@ -129,21 +134,17 @@
       return Math.hypot(a[0]-b[0],a[1]-b[1]);
     }
     if (viewport) {
-      viewport.addEventListener('pointerdown', event => {
-        if (event.button !== 0 || pointers.size >= 2) return;
+      function start(id,x,y) {
+        if (pointers.size >= 2) return;
         if (!pointers.size) dragged = false;
-        previous = [event.clientX,event.clientY];
-        pointers.set(event.pointerId,previous);
+        previous = [x,y];
+        pointers.set(id,previous);
         if (pointers.size === 2) {
           pinch = {distance:separation(),zoom:view.zoom};
           dragged = true;
-          for (const id of pointers.keys()) viewport.setPointerCapture(id);
         }
-      });
-      viewport.addEventListener('pointermove', event => {
-        if (!pointers.has(event.pointerId)) return;
-        const next = [event.clientX,event.clientY];
-        pointers.set(event.pointerId,next);
+      }
+      function move() {
         if (pinch) {
           if (pointers.size === 2) {
             const distance = separation();
@@ -152,22 +153,53 @@
           }
           return;
         }
+        const next = pointers.values().next().value;
+        if (!next) return;
         const dx = next[0]-previous[0], dy = next[1]-previous[1];
-        if (!dragged && Math.hypot(dx,dy) < 6) return;
-        if (!dragged) viewport.setPointerCapture(event.pointerId);
+        if (!dragged && Math.hypot(dx,dy) < 3) return;
         dragged = true;
-        const speed = 100/(Math.min(stage.clientWidth,stage.clientHeight)*view.zoom);
+        const speed = 118/(Math.min(stage.clientWidth,stage.clientHeight)*view.zoom);
         rotate(-dx*speed,dy*speed);
         previous = next;
-      });
-      function release(event) {
-        if (event.type === 'pointerleave' && viewport.hasPointerCapture(event.pointerId)) return;
-        if (pointers.delete(event.pointerId) && !pointers.size) {
+      }
+      function finish(id) {
+        if (pointers.delete(id) && !pointers.size) {
           pinch = null;
           if (dragged) redraw();
         }
       }
-      for (const name of ['pointerup','pointercancel','lostpointercapture','pointerleave']) viewport.addEventListener(name,release);
+
+      // Use cancelable touch events so Safari keeps single-touch movement on the globe.
+      viewport.addEventListener('touchstart',event => {
+        for (const touch of event.changedTouches) start(touch.identifier,touch.clientX,touch.clientY);
+      },{passive:true});
+      viewport.addEventListener('touchmove',event => {
+        let tracking = false;
+        for (const touch of event.changedTouches) {
+          if (!pointers.has(touch.identifier)) continue;
+          pointers.set(touch.identifier,[touch.clientX,touch.clientY]);
+          tracking = true;
+        }
+        if (!tracking) return;
+        if (event.cancelable) event.preventDefault();
+        move();
+      },{passive:false});
+      for (const name of ['touchend','touchcancel']) viewport.addEventListener(name,event => {
+        for (const touch of event.changedTouches) finish(touch.identifier);
+      },{passive:true});
+      viewport.addEventListener('pointerdown',event => {
+        if (event.pointerType === 'touch' || event.button !== 0) return;
+        start(event.pointerId,event.clientX,event.clientY);
+        viewport.setPointerCapture?.(event.pointerId);
+      });
+      viewport.addEventListener('pointermove',event => {
+        if (event.pointerType === 'touch' || !pointers.has(event.pointerId)) return;
+        pointers.set(event.pointerId,[event.clientX,event.clientY]);
+        move();
+      });
+      for (const name of ['pointerup','pointercancel','lostpointercapture']) viewport.addEventListener(name,event => {
+        if (event.pointerType !== 'touch') finish(event.pointerId);
+      });
       viewport.addEventListener('click',event => {
         if (!dragged || !event.detail) return;
         event.preventDefault();

@@ -124,24 +124,11 @@ html[data-mode-arrival="world"] #wdWorld {animation:wd410-in .36s ease-out both;
   #wdWorld [data-world-layout]:not([data-world-layout="cinema"]) .wd43-titleplate {display:grid;justify-items:start;}
 }
 
-/* Earth colors follow the app theme across the map and city previews. */
-:root {
-  --globe-ocean:33 62 55;--globe-land:155 173 132;
-  --globe-pin:#dbcf9d;--globe-pin-edge:#304b3f;--globe-pin-ring:#e1d8ae65;
+/* Globe palette and city lights. */
+#wdWorld {
+  --globe-ocean:19 58 74;--globe-land:115 148 120;
+  --globe-pin:#f0c684;--globe-pin-edge:#213847;--globe-pin-ring:#ffe4ad66;
 }
-:root[data-theme="ocean"] {
-  --globe-ocean:30 57 81;--globe-land:154 185 187;
-  --globe-pin:#e6eef1;--globe-pin-edge:#264763;--globe-pin-ring:#d8f0f175;
-}
-:root[data-theme="vintage"] {
-  --globe-ocean:85 61 55;--globe-land:200 157 115;
-  --globe-pin:#f0d5a6;--globe-pin-edge:#644339;--globe-pin-ring:#f2ce976b;
-}
-:root[data-theme="midnight"] {
-  --globe-ocean:22 39 40;--globe-land:107 143 123;
-  --globe-pin:#c7e5ce;--globe-pin-edge:#193c37;--globe-pin-ring:#bce8c479;
-}
-
 #wdWorld .wd412-globe {background:transparent;isolation:isolate;}
 #wdWorld .wd412-globe canvas {
   position:absolute;inset:0;width:100%;height:100%;
@@ -157,5 +144,9 @@ html[data-mode-arrival="world"] #wdWorld {animation:wd410-in .36s ease-out both;
   box-shadow:0 0 0 4px var(--globe-pin-ring);
 }
 #wdWorld .wd43-map-scroller {height:clamp(290px,80vw,440px);background:var(--pale);}
-#wdWorld .wd45-home-map .wd412-globe {height:clamp(165px,48vw,245px);aspect-ratio:auto;background:var(--pale);}
+#wdWorld .wd45-home-map {border-block:1px solid var(--line);}
+#wdWorld .wd45-home-map .wd43-map-entry {padding:13px 0 0;border:0;border-radius:0;background:none;}
+#wdWorld .wd45-home-map .wd43-map-scroller {height:clamp(207px,57vw,290px);}
+#wdWorld .wd43-map-scroller .wd412-globe {touch-action:none;}
+#wdWorld .wd43-map-scroller canvas {pointer-events:none;}
 #wdWorld .wd46-arrival-art .wd412-globe {width:100%;left:0;top:2%;aspect-ratio:1.1;}
