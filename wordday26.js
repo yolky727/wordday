@@ -5,7 +5,7 @@ const prefKey='wordday_26_preferences';let prefs={ambient:false,volume:12,reduce
 const savePrefs=()=>{try{localStorage.setItem(prefKey,JSON.stringify(prefs))}catch{}};
 const personal=$('personal');const shortcuts=$('personalShortcuts');
 const settings=document.createElement('section');settings.id='wd26Settings';settings.className='panel wd26-settings';settings.hidden=true;
-settings.innerHTML='<div class="panel-head"><h2>设置 <span class="wd26-english">/ SETTINGS</span></h2><button class="secondary" id="wd26SettingsBack" aria-label="返回个人" title="返回个人">←</button></div><div id="wd26SettingsContent"></div>';
+settings.innerHTML='<div class="panel-head"><h2 id="wd26SettingsTitle"><span>设置</span></h2><button class="secondary" id="wd26SettingsBack" aria-label="返回个人" title="返回个人">←</button></div><div id="wd26SettingsContent"></div>';
 shortcuts?.after(settings);
 const settingsButton=document.createElement('button');settingsButton.className='secondary';settingsButton.id='wd26SettingsOpen';settingsButton.textContent='⚙ 设置';const settingsEntry=document.createElement('div');settingsEntry.className='wd263-settings-entry';settingsEntry.append(settingsButton);shortcuts?.after(settingsEntry);
 const settingsContent=$('wd26SettingsContent');
@@ -18,7 +18,37 @@ const audio=document.createElement('div');audio.className='wd26-setting-group';a
 const backup=document.createElement('div');backup.className='wd26-setting-group';backup.innerHTML='<h3>数据与备份</h3><p class="smallnote"></p><div class="tools"><button id="wd26Export">导出备份</button><button class="secondary" id="wd26Import">导入备份</button><input type="file" id="wd26ImportFile" accept="application/json,.json" hidden></div>';settingsContent.append(backup);
 function openSettings(){document.querySelectorAll('#personal > .panel').forEach(el=>{if(el!==settings)el.dataset.wd26Hidden=el.style.display,el.style.display='none'});settings.hidden=false;settings.style.display='block';window.scrollTo({top:0,behavior:'smooth'})}
 function closeSettings(){settings.hidden=true;settings.style.display='none';document.querySelectorAll('#personal > .panel').forEach(el=>{if(el!==settings&&el.dataset.wd26Hidden!==undefined){el.style.display=el.dataset.wd26Hidden;delete el.dataset.wd26Hidden}})}
-settingsButton.onclick=openSettings;$('wd26SettingsBack').onclick=closeSettings;
+settingsButton.onclick=openSettings;
+const modeSettings=$('wdModeSettings');
+const settingsBack=$('wd26SettingsBack');
+settingsBack.onclick=()=>{if(modeSettings?.open) modeSettings.close();else closeSettings()};
+if(modeSettings){
+  const modeButton=$('wdModeSettingsOpen');
+  const backLabel=()=>document.documentElement.lang==='en'?'Back to modes':'返回模式选择';
+  const profileLabel=()=>document.documentElement.lang==='en'?'Back to profile':'返回个人';
+  function labelBack(label){
+    settingsBack.setAttribute('aria-label',label);
+    settingsBack.title=label;
+  }
+  modeButton.onclick=()=>{
+    if(window.WDEntry374?.stage!=='choose'||modeSettings.open)return;
+    if(typeof playFeedback==='function')playFeedback('tap');
+    modeSettings.append(settings);
+    settings.hidden=false;
+    settings.style.display='block';
+    labelBack(backLabel());
+    modeSettings.showModal();
+    modeSettings.scrollTop=0;
+    settingsBack.focus({preventScroll:true});
+  };
+  modeSettings.addEventListener('close',()=>{
+    settingsEntry.after(settings);
+    settings.hidden=true;
+    settings.style.display='none';
+    labelBack(profileLabel());
+    if(window.WDEntry374?.stage==='choose') modeButton.focus({preventScroll:true});
+  });
+}
 document.querySelectorAll('[data-main-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.mainTab!=='personal')closeSettings()}));
 // Repair Safari range gestures, provide live visible feedback.
 for(const range of document.querySelectorAll('#wd24Motion,#soundVolume,#wd26Volume')){range.style.touchAction='pan-x';range.addEventListener('input',()=>{range.style.setProperty('--range-pct',((range.value-range.min)/(range.max-range.min)*100)+'%');if(range.id==='wd24Motion'){$('wd26MotionOut')?.replaceChildren(document.createTextNode(range.value+'%'));document.documentElement.style.setProperty('--wd26-motion-factor',String(Number(range.value)/100))}});range.dispatchEvent(new Event('input'))}
@@ -27,7 +57,7 @@ const motion=$('wd24Motion');if(motion){const out=document.createElement('output
 prefs.ambient=false;savePrefs();$('wd26Reduced').checked=prefs.reduced;
 $('wd26Reduced').onchange=e=>{prefs.reduced=e.target.checked;document.documentElement.classList.toggle('wd26-reduced',prefs.reduced);savePrefs()};document.documentElement.classList.toggle('wd26-reduced',prefs.reduced);
 // User-owned JSON backup with explicit confirmation before replacement.
-$('wd26Export').onclick=()=>{const obj={format:'WORDDAY-BACKUP',version:'4.1.4',created:new Date().toISOString(),entries:{}};for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key&&!key.startsWith('wordday_online33_')&&(/wordday|wildwords|wd23|wd24/i).test(key))obj.entries[key]=localStorage.getItem(key)}const url=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='WORDDAY_backup_'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
+$('wd26Export').onclick=()=>{const obj={format:'WORDDAY-BACKUP',version:'4.1.5',created:new Date().toISOString(),entries:{}};for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key&&!key.startsWith('wordday_online33_')&&(/wordday|wildwords|wd23|wd24/i).test(key))obj.entries[key]=localStorage.getItem(key)}const url=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='WORDDAY_backup_'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 $('wd26Import').onclick=()=>$('wd26ImportFile').click();$('wd26ImportFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>5e6)throw Error('备份文件过大');const obj=JSON.parse(await file.text());if(obj.format!=='WORDDAY-BACKUP'||!obj.entries||typeof obj.entries!=='object')throw Error('不是有效的 WORDDAY 备份');if(!confirm('导入将覆盖当前设备的对应学习数据。建议先导出当前备份。确定继续吗？'))return;for(const [key,val] of Object.entries(obj.entries)){if(!key.startsWith('wordday_online33_')&&(/wordday|wildwords|wd23|wd24/i).test(key)&&typeof val==='string')localStorage.setItem(key,val)}location.reload()}catch(err){alert('导入失败：'+err.message)}};
 // Birthday and introduction are private local profile fields.
 const modal=$('profileModal');const saveProfile=$('saveProfile');const birthday=document.createElement('div');birthday.innerHTML='<label class="smallnote" for="wd26Birthday">生日（仅本机）</label><input id="wd26Birthday" type="date" class="field" style="width:100%;margin:7px 0 12px"><label class="smallnote" for="wd26Bio">一句自我介绍（选填）</label><textarea id="wd26Bio" class="field" maxlength="120" rows="2" style="width:100%;margin:7px 0 12px" placeholder="分享一点关于自己……"></textarea>';

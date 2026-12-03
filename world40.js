@@ -194,14 +194,18 @@
   }
 
   function cityPage(city, photos) {
-    const expressions = city[7];
+    const expressions = [], slang = [];
+    city[7].forEach((item,index) => {
+      (item[7] === 'slang' ? slang : expressions).push(row(city,item,index));
+    });
     return `${feature(city,photos,false)}${cityRoute(photos)}${sceneMarkup(city, photos)}
       <div class="wd40-body">
         <section class="wd40-expressions" aria-labelledby="wdWorldExpressions">
           <h2 id="wdWorldExpressions" tabindex="-1">${t('当地怎么说','Local expressions')}</h2>
-          ${expressions.slice(0,3).map((item,index) => row(city,item,index)).join('')}
+          ${expressions.slice(0,3).join('')}
           ${expressions.length > 3 ? `<details class="wd40-browser"><summary>${t('更多当地表达','More local English')}</summary>
-            ${expressions.slice(3).map((item,index) => row(city,item,index+3)).join('')}</details>` : ''}
+            ${expressions.slice(3).join('')}</details>` : ''}
+          ${slang.length ? `<h3 class="wd40-slang-heading">${t('俚语','Slang')}</h3>${slang.join('')}` : ''}
         </section>
         <div class="wd40-photos">${photos.slice(2).map((photo,i) => `<figure>
           <button type="button" class="wd43-photo-button" data-world-photo="${i+2}" aria-label="${escape(t('放大照片：','View photo: ') + photo.desc)}">${photoMarkup(photo)}</button>
@@ -243,7 +247,7 @@
     atlas.innerHTML = `<div class="wd40-world-inner" data-world-page="${page}"${treatment}${arrival ? ' data-world-arrival' : ''}>
       ${header(page === 'home' && pendingCity)}
       ${page === 'map' ? mapPage() : page === 'city' ? cityPage(city,photos) : pendingCity ? arrivalCover(city) : homePage(city,photos)}
-      <footer class="wd40-credits">WORDDAY · 4.1.4</footer>
+      <footer class="wd40-credits">WORDDAY · 4.1.5</footer>
       <dialog id="wdWorldDialog" class="wd43-dialog" aria-labelledby="wdWorldDialogTitle"></dialog>
     </div>`;
     mountGlobe();

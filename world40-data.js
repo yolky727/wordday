@@ -156,3 +156,42 @@ const wdWorldMore40 = {
   'cape-town':['the Waterfront','维多利亚与阿尔弗雷德滨水区','开普敦 · 地名','Cape Town · Place','本地约见或问景点时，可用这个简称。','Shorthand for the V&A Waterfront in local directions.','Let’s meet at the Waterfront before lunch.']
 };
 for (const city of window.WDWorldCities) city[7].push(wdWorldMore40[city[0]]);
+
+// Append to keep the existing city-and-index bookmark keys stable.
+(() => {
+  const slang = {
+    "london":["skint","手头没钱","英国","UK","形容手头拮据，多用于朋友间聊花销。","Use it with friends when you are short of money.","I’m a bit skint this week, so let’s cook at home."],
+    "new-york":["deadass","说真的；真的","纽约起源，现更广泛","NYC origin, now more widespread","语气很随意，常用来强调自己是认真的。","Very casual. Use it to stress that you mean what you are saying.","I’m deadass thinking of moving to Queens."],
+    "melbourne":["brekkie","早餐","澳大利亚","Australia","breakfast 的随意说法，可用在约朋友吃早饭时。","A casual shortening of breakfast, useful when making plans with friends.","Want to grab brekkie before the market?"],
+    "edinburgh":["blether","闲聊","苏格兰","Scotland","have a blether 指坐下来聊聊天。","Have a blether means to have a chat.","We had a blether over tea after the walk."],
+    "dublin":["gas","好笑；有意思","爱尔兰","Ireland","在 That’s gas 里用来评价有趣或好笑的事。","Use That’s gas as a reaction to something funny.","That story about the missing bus is gas."],
+    "manchester":["gutted","特别失望","英国","UK","球赛输了、计划泡汤时，可以说 I’m gutted。","Say I’m gutted when you are deeply disappointed.","I’m gutted we missed the last goal."],
+    "liverpool":["chuffed","挺高兴；很满意","英国","UK","chuffed with 可接让自己满意的事物。","Use chuffed with to say you are pleased with something.","I’m chuffed with how the photos turned out."],
+    "glasgow":["knackered","累坏了","英国","UK","比 tired 更强、更随意，适合和熟人聊天。","Stronger and more casual than tired.","I’m knackered after walking up that hill."],
+    "cardiff":["lush","太棒了；很好吃","威尔士等地","Wales and elsewhere","随口称赞食物或喜欢的东西时可用。","A casual compliment for food or something you really like.","That slice of cake was lush."],
+    "belfast":["dodgy","不靠谱；有问题","英国及爱尔兰","UK and Ireland","可以形容看起来不可信的交易或东西。","Use it for something that seems unreliable or suspicious.","That ticket site looks a bit dodgy."],
+    "boston":["no biggie","小事；没关系","美国","US","别人为小事道歉时，用它让对方放心。","Use it to reassure someone after a minor inconvenience.","You missed my call? No biggie."],
+    "philadelphia":["my bad","我的错","美国","US","适合承认小失误，语气轻松。","A casual way to own up to a small mistake.","My bad. I sent you the wrong address."],
+    "washington":["hit me up","联系我；给我发消息","美国","US","和熟人约时间时，可以用它请对方联系你。","Ask a friend to get in touch this way.","Hit me up when you’re near the Metro."],
+    "chicago":["call dibs","先占一个；我先要","美国","US","在朋友之间先认领座位或某样东西。","Say it to claim first choice among friends.","I call dibs on the window seat."],
+    "san-francisco":["hella","非常；特别","美国北加州，现更广泛","Northern California, now more widespread","放在形容词前加强语气，语气很随意。","A very casual intensifier before an adjective.","It’s hella windy on the bridge today."],
+    "los-angeles":["stoked","很兴奋；特别期待","美国","US","stoked about 接让人兴奋的事，也可以用 stoked to 加动词。","Use stoked about with a thing you are excited about, or stoked to before a verb.","I’m stoked to see the show tonight."],
+    "seattle":["bail","临时退出；放鸽子","美国","US","bail on someone 可指临时放对方鸽子。","To bail on someone is to drop out of plans with them.","Two people bailed on dinner, so there’s room at our table."],
+    "new-orleans":["y’all","你们；大家","美国南部等地","US South and elsewhere","you all 的缩略说法，常用来称呼一群人。","A contraction of you all, often used to address a group.","Are y’all coming to hear the band?"],
+    "miami":["low-key","有点；平时不太说出来","美国口语","US","放在动词前可弱化语气，表示一种不太张扬的想法。","Before a verb, it can make an admission sound casual or understated.","I low-key want another cafecito."],
+    "toronto":["double-double","两份奶油两份糖的咖啡","加拿大","Canada","咖啡店点单简称，和 Tim Hortons 尤其相关。","Coffee-order shorthand associated with Tim Hortons.","Could I get a small double-double?"],
+    "vancouver":["toonie","两加元硬币","加拿大","Canada","零钱口语中，一枚两加元硬币可以直接叫 a toonie。","The nickname for a Canadian two-dollar coin.","I’ve got a toonie and some change."],
+    "montreal":["tuque","针织帽","加拿大","Canada","也写作 toque，天冷时常说 wear a tuque。","Also spelled toque, a knitted hat worn in cold weather.","Bring a tuque if we’re walking by the river."],
+    "sydney":["Macca’s","麦当劳","澳大利亚","Australia","品牌的口语昵称，约地点时常见。","An informal nickname for McDonald’s.","Let’s meet outside Macca’s after work."],
+    "brisbane":["bottle-o","卖酒的店","澳大利亚","Australia","熟人间的随意说法，指零售酒类的店。","A casual word for a shop that sells alcohol to take away.","Is the bottle-o still open?"],
+    "perth":["chuck a sickie","装病请假","澳大利亚","Australia","带调侃或批评意味，通常暗示其实没生病。","Means taking sick leave when you are not really ill, often said jokingly.","He joked about chucking a sickie to go surfing."],
+    "auckland":["chur","谢啦；好啊","新西兰","New Zealand","用来轻松道谢或表示赞同。","A casual way to thank someone or show approval.","Chur for the lift home."],
+    "wellington":["yeah, nah","嗯，还是算了","新西兰及澳大利亚","New Zealand and Australia","先接住对方的话，再给出随意的否定，语气看上下文。","An informal response that often acknowledges an idea before turning it down.","Yeah, nah, I’ll stay in tonight."],
+    "singapore":["shiok","太爽了；真过瘾","新加坡口语英语","Singapore English","常用来称赞好吃的东西或舒服的体验。","Use it for a satisfying experience, especially delicious food.","This laksa is shiok."],
+    "hong-kong":["add oil","加油","香港英语","Hong Kong English","源自粤语的鼓励语，用来给朋友打气。","A Cantonese-influenced cheer to encourage someone.","You’ve got one exam left. Add oil!"],
+    "cape-town":["lekker","很棒；好吃","南非英语","South African English","来自南非荷兰语，聊天中可夸食物或愉快的体验。","From Afrikaans, used to praise food or an enjoyable experience.","We had a lekker braai on Sunday."],
+  };
+  for (const city of window.WDWorldCities) {
+    if (slang[city[0]]) city[7].push([...slang[city[0]],'slang']);
+  }
+})();

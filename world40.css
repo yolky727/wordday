@@ -487,6 +487,38 @@
 [data-entry-mode="learning"] .wd45-mode-art i:nth-child(3) {box-shadow:none;}
 .wd45-mode-index {left:0;transform:none;}
 
+#wdModes #wdModeSettingsOpen {
+  position:absolute;
+  top:max(16px,env(safe-area-inset-top));
+  right:max(18px,env(safe-area-inset-right));
+  display:grid;
+  place-items:center;
+  width:44px;
+  min-height:44px;
+  padding:0;
+  transition:transform .15s ease,background-color .15s ease;
+}
+#wdModeSettingsOpen svg {width:21px;height:21px;}
+#wdModes #wdModeSettingsOpen:active {transform:scale(.93);background:var(--pale);}
+#wdModeSettings {
+  box-sizing:border-box;
+  width:min(560px,calc(100% - 28px));
+  max-height:calc(100dvh - max(28px,env(safe-area-inset-top)) - max(28px,env(safe-area-inset-bottom)));
+  padding:0;
+  margin:auto;
+  border:1px solid var(--line);
+  border-radius:22px;
+  background:var(--paper);
+  color:var(--ink);
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+#wdModeSettings::backdrop {background:rgba(12,20,23,.27);}
+#wdModeSettings #wd26Settings {padding:clamp(16px,5vw,28px);border:0;border-radius:0;box-shadow:none;}
+@media (prefers-reduced-motion:reduce) {
+  #wdModes #wdModeSettingsOpen {transition:none;}
+}
+
 .wd46-arrival {
   position:relative;isolation:isolate;overflow:hidden;display:grid;align-items:end;
   min-height:clamp(300px,63svh,565px);color:var(--ink);background:var(--pale);
@@ -554,4 +586,11 @@
 }
 @media(prefers-reduced-motion:reduce) {
   [data-world-arrival] .wd45-home-feature .wd43-cover img {animation:none;}
+}
+
+#wdWorld .wd40-slang-heading {
+  margin:22px 0 0;
+  color:var(--ink);
+  font-size:1rem;
+  font-weight:650;
 }

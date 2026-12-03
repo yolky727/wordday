@@ -80,7 +80,7 @@
   }
 
   function startGesture(event) {
-    if (event.button !== 0 || pressing || gesture) return;
+    if (event.button !== 0 || pressing || gesture || event.target?.closest('#wdModeSettingsOpen,#wdModeSettings')) return;
     suppressClick = false;
     gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, dragging:false};
   }
@@ -112,7 +112,7 @@
   }
 
   function enterMode(event) {
-    if (stage() !== 'choose' || pressing || (suppressClick && event.detail)) return;
+    if (stage() !== 'choose' || pressing || document.getElementById('wdModeSettings')?.open || (suppressClick && event.detail)) return;
     pressing = true;
     const button = event.currentTarget;
     const mode = button.dataset.entryMode;
@@ -135,6 +135,7 @@
   function enable() {
     if (root.lang === 'en') {
       selector.setAttribute('aria-label','Choose a mode');
+      document.getElementById('wdModeSettingsOpen')?.setAttribute('aria-label','Settings');
       studyBack.setAttribute('aria-label','Return to mode selection');
       studyBack.title = 'Return to mode selection';
     }
@@ -143,7 +144,7 @@
     selector.addEventListener('pointermove',moveGesture);
     for (const name of ['pointerup','pointercancel','lostpointercapture']) selector.addEventListener(name,endGesture);
     selector.addEventListener('keydown',event => {
-      if (pressing) return;
+      if (pressing || event.target?.closest('#wdModeSettingsOpen,#wdModeSettings')) return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
         selectMode(event.key === 'ArrowRight' ? 1 : 0);
