@@ -594,3 +594,20 @@
   font-size:1rem;
   font-weight:650;
 }
+
+#wdWorld .wd-city-notes {
+  margin:24px 0;
+  padding:clamp(14px,4vw,24px);
+  background:var(--atlas-glass);
+  border:1px solid var(--line);
+  border-radius:14px;
+}
+.wd-city-notes h2 {margin:0 0 9px;font:500 24px Georgia,serif;}
+.wd-city-notes details {border-top:1px solid var(--line);}
+.wd-city-notes summary {position:relative;display:block;padding:11px 28px 11px 0;cursor:pointer;line-height:1.4;}
+.wd-city-notes summary::-webkit-details-marker {display:none;}
+.wd-city-notes summary::after {content:'+';position:absolute;right:3px;top:50%;translate:0 -50%;color:var(--muted);}
+.wd-city-notes details[open] summary::after {content:'−';}
+.wd-city-notes summary small {display:block;color:var(--muted);font-size:11px;}
+.wd-city-notes summary strong {font-size:15px;overflow-wrap:anywhere;}
+.wd-city-notes p {margin:0 0 12px;max-width:68ch;color:var(--ink);font-size:14px;line-height:1.65;}
