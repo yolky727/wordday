@@ -27,7 +27,7 @@
   const newest = () => indices.get(records.at(-1)?.city);
   let page = 'home';
   let cityFrom = 'home';
-  const mapView = {x:0,y:0,zoom:1};
+  const mapView = {lon:null,lat:24,zoom:1};
   let mapController;
   let resizeMap;
   const validKeys = new Set(cities.flatMap(city => city[7].map((_,index) => city[0] + ':' + index)));
@@ -37,45 +37,27 @@
     if (Array.isArray(prior)) bookmarks = new Set(prior.filter(key => validKeys.has(key)));
   } catch {}
 
-  function project(lon, lat) {
-    return [(lon + 180) / 360, (82 - lat) / 142];
-  }
-
-  function drawMap() {
-    const canvas = atlas.querySelector('canvas');
-    if (!canvas || !canvas.clientWidth) return;
-    const bounds = canvas.getBoundingClientRect();
-    const scale = Math.min(window.devicePixelRatio || 1, 2);
-    const width = bounds.width;
-    const height = bounds.height;
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.scale(scale, scale);
-    ctx.strokeStyle = getComputedStyle(canvas).color;
-    ctx.fillStyle = ctx.strokeStyle;
-    ctx.globalAlpha = .11;
-    ctx.beginPath();
-    for (const lat of [-45,-30,-15,0,15,30,45,60,75]) {
-      const [, y] = project(0, lat);
-      ctx.moveTo(0, y * height); ctx.lineTo(width, y * height);
-    }
-    for (const lon of [-150,-120,-90,-60,-30,0,30,60,90,120,150]) {
-      const [x] = project(lon, 0);
-      ctx.moveTo(x * width, 0); ctx.lineTo(x * width, height);
-    }
-    ctx.stroke();
-    ctx.globalAlpha = .19;
-    for (const coast of window.WDWorldLand || []) {
-      ctx.beginPath();
-      coast.forEach(([lon,lat], i) => {
-        const [x,y] = project(lon,lat);
-        if (i === 0) ctx.moveTo(x * width,y * height);
-        else ctx.lineTo(x * width,y * height);
-      });
-      ctx.closePath();
-      ctx.fill();
+  function mountGlobe() {
+    resizeMap?.disconnect();
+    const stage = atlas.querySelector('.wd412-globe');
+    const viewport = atlas.querySelector('.wd43-map-scroller');
+    mapController = null;
+    if (!stage) return;
+    const latest = cities[newest()];
+    const initial = {lon:latest?.[6] ?? -16,lat:latest?.[5] ?? 24,zoom:1};
+    const controls = viewport ? {
+      viewport, in:atlas.querySelector('#wdWorldZoomIn'),
+      out:atlas.querySelector('#wdWorldZoomOut'), reset:atlas.querySelector('#wdWorldMapReset'),
+      status:atlas.querySelector('#wdWorldZoomValue')
+    } : null;
+    if (viewport && mapView.lon === null) Object.assign(mapView,initial);
+    const view = viewport ? mapView : stage.hasAttribute('data-globe-neutral')
+      ? {lon:-16,lat:24,zoom:1} : initial;
+    const globe = window.WDWorldGlobe412.create(stage,view,controls);
+    if (viewport) mapController = globe;
+    if (typeof ResizeObserver === 'function') {
+      resizeMap = new ResizeObserver(() => globe.paint());
+      resizeMap.observe(stage);
     }
   }
 
@@ -104,22 +86,31 @@
       · ${t('缩放与压缩','Resized and compressed')}</li>`).join('')}</ul></details>`;
   }
 
+  const transitFirst = new Set([
+    'london','new-york','melbourne','dublin','manchester','glasgow','cardiff','boston',
+    'washington','chicago','san-francisco','los-angeles','seattle','new-orleans','toronto',
+    'montreal','sydney','brisbane','perth','wellington'
+  ]);
+
   function cityPhotos(index) {
-    return window.WDWorldPhotos?.[cities[index][0]] || [];
+    const city = cities[index][0];
+    const photos = window.WDWorldPhotos?.[city] || [];
+    if (photos.length < 3 || !transitFirst.has(city)) return photos;
+    const [cover,transit,local] = photos;
+    return [cover,local,transit];
   }
 
   function mapArtwork(interactive, showPins = true) {
     const pins = (showPins ? records : []).map(({city}) => {
       const index = indices.get(city);
       const item = cities[index];
-      const [x,y] = project(item[6], item[5]);
-      const position = `style="left:${x*100}%;top:${y*100}%"`;
+      const position = `data-globe-lon="${item[6]}" data-globe-lat="${item[5]}" hidden`;
       const current = index === newest();
       return interactive
         ? `<button type="button" class="wd40-pin" data-world-city="${index}" ${position} aria-current="${current}" aria-label="${escape(cityName(item))}" title="${escape(cityName(item))}"></button>`
         : `<i class="wd43-pin-preview ${current ? 'current' : ''}" ${position}></i>`;
     }).join('');
-    return `<span class="wd40-map"><canvas aria-hidden="true"></canvas>${pins}</span>`;
+    return `<span class="wd40-map wd412-globe"${showPins ? '' : ' data-globe-neutral'}><canvas aria-hidden="true"></canvas>${pins}</span>`;
   }
 
   function header(hideSaved = false) {
@@ -160,9 +151,9 @@
   }
 
   function mapPage() {
-    return `<h1 class="wd43-page-title" id="wdWorldTitle" tabindex="-1">${t('城市地图','City map')}</h1>
+    return `<h1 class="wd43-page-title" id="wdWorldTitle" tabindex="-1">${t('世界地球仪','World globe')}</h1>
       <div class="wd43-atlas-frame">
-        <div class="wd43-map-scroller" aria-label="${t('交互地图，拖动浏览或捏合缩放','Interactive map. Drag to pan or pinch to zoom.')}" tabindex="0">${mapArtwork(true)}</div>
+        <div class="wd43-map-scroller" aria-label="${t('交互地球仪，拖动旋转或双指缩放','Interactive globe. Drag to rotate or pinch to zoom.')}" tabindex="0">${mapArtwork(true)}</div>
         <div class="wd43-map-toolbar">
           <span>${t('已解锁','Unlocked')} ${records.length} / ${cities.length}</span>
           <div>
@@ -173,7 +164,7 @@
           </div>
         </div>
       </div>
-      <p class="wd44-map-hint">${t('拖动浏览 · 双指缩放 · 点亮的城市可进入','Drag to pan · Pinch to zoom · Tap a lit city')}</p>
+      <p class="wd44-map-hint">${t('拖动旋转 · 双指缩放 · 点亮的城市可进入','Drag to rotate · Pinch to zoom · Tap a lit city')}</p>
       <section class="wd43-directory" aria-label="${t('已解锁城市','Unlocked cities')}"><ul>${cityList()}</ul></section>
       <p class="wd40-credits">Natural Earth</p>`;
   }
@@ -223,7 +214,7 @@
   function homePage(city, photos) {
     return `${feature(city,photos,true)}
       <button type="button" class="wd43-map-entry wd45-home-map" id="wdWorldMapOpen">
-        <span class="wd43-map-heading"><span><strong>${t('城市地图','City map')}</strong><small>${t('已解锁','Unlocked')} ${records.length} / ${cities.length}</small></span><span aria-hidden="true">↗</span></span>
+        <span class="wd43-map-heading"><span><strong>${t('世界地球仪','World globe')}</strong><small>${t('已解锁','Unlocked')} ${records.length} / ${cities.length}</small></span><span aria-hidden="true">↗</span></span>
         ${mapArtwork(false)}
       </button>${credits(photos)}`;
   }
@@ -251,20 +242,10 @@
     atlas.innerHTML = `<div class="wd40-world-inner" data-world-page="${page}"${treatment}${arrival ? ' data-world-arrival' : ''}>
       ${header(page === 'home' && pendingCity)}
       ${page === 'map' ? mapPage() : page === 'city' ? cityPage(city,photos) : pendingCity ? arrivalCover(city) : homePage(city,photos)}
-      <footer class="wd40-credits">WORDDAY · 4.1.1</footer>
+      <footer class="wd40-credits">WORDDAY · 4.1.2</footer>
       <dialog id="wdWorldDialog" class="wd43-dialog" aria-labelledby="wdWorldDialogTitle"></dialog>
     </div>`;
-    const map = atlas.querySelector('.wd40-map');
-    if (map && typeof ResizeObserver === 'function') {
-      resizeMap = new ResizeObserver(() => {mapController?.paint();drawMap();});
-      resizeMap.observe(map);
-    }
-    const viewport = atlas.querySelector('.wd43-map-scroller');
-    mapController = viewport ? window.WDAtlasMap44(viewport,mapView,{
-      in:atlas.querySelector('#wdWorldZoomIn'), out:atlas.querySelector('#wdWorldZoomOut'),
-      reset:atlas.querySelector('#wdWorldMapReset'), status:atlas.querySelector('#wdWorldZoomValue')
-    }) : null;
-    drawMap();
+    mountGlobe();
     arrival = false;
     if (cityTheme && !photos.length) refreshPhotos(selectedCity);
   }
@@ -340,7 +321,7 @@
           <p role="status">${t('正在打开地图…','Opening the atlas…')}</p></div>
         </section>
       </div>`;
-      drawMap();
+      mountGlobe();
       return;
     }
     const configured = window.WDOnline?.worldConfigured();
@@ -405,7 +386,7 @@
     pendingCity = false;
     page = 'home';
     cityFrom = 'home';
-    Object.assign(mapView, {x:0,y:0,zoom:1});
+    Object.assign(mapView, {lon:null,lat:24,zoom:1});
     mapController = null;
     atlas.scrollTop = 0;
     if (!localAccount) { gate('login'); return; }
@@ -470,7 +451,7 @@
     records = [];
     page = 'home';
     cityFrom = 'home';
-    Object.assign(mapView, {x:0,y:0,zoom:1});
+    Object.assign(mapView, {lon:null,lat:24,zoom:1});
     mapController = null;
     resizeMap?.disconnect();
     atlas.replaceChildren();
@@ -547,7 +528,7 @@
     if (target.id === 'wdWorldMapReset') mapController?.zoomTo(1);
     if (target.id === 'wdWorldLocate') {
       const city = cities[newest()];
-      if (city) mapController?.centerOn(...project(city[6],city[5]));
+      if (city) mapController?.centerOn(city[6],city[5]);
     }
     if (target.dataset.worldStop) {
       const section = atlas.querySelector(target.dataset.worldStop === 'street' ? '#wd410Street' : '#wdWorldExpressions');

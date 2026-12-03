@@ -6,6 +6,7 @@
 #wdModes[data-departing] .wd45-mode-index {animation:wd410-leave .15s ease-in both;}
 #wdModes[data-departing="learning"] .wd45-mode-art i:nth-child(1) {animation:wd410-page-left .18s ease-out both;}
 #wdModes[data-departing="learning"] .wd45-mode-art i:nth-child(2) {animation:wd410-page-right .18s ease-out both;}
+#wdModes[data-departing="world"] .wd43-mode.is-selected {overflow:visible;}
 #wdModes[data-departing="world"] .wd45-mode-art {animation:wd410-orbit .31s cubic-bezier(.42,.1,.86,1) both;}
 /* Keep the Study wrapper free of transforms so its fixed navigation uses the viewport. */
 html[data-mode-arrival="learning"] .wrap {animation:wd410-in .22s ease-out;}
@@ -13,7 +14,7 @@ html[data-mode-arrival="world"] #wdWorld {animation:wd410-in .36s ease-out both;
 @keyframes wd410-leave {to{opacity:0;}}
 @keyframes wd410-page-left {to{transform:rotate(-29deg) translateX(-31%);opacity:.32;}}
 @keyframes wd410-page-right {to{transform:rotate(29deg) translateX(31%);opacity:.32;}}
-@keyframes wd410-orbit {from{transform:rotate(-22deg);}to{transform:rotate(-8deg) scale(2.05);opacity:.05;}}
+@keyframes wd410-orbit {from{transform:rotate(-22deg);}to{transform:rotate(-8deg) scale(1.65);opacity:.05;}}
 @keyframes wd410-in {from{opacity:0;}to{opacity:1;}}
 @media(prefers-reduced-motion:reduce) {
   #wdModes[data-departing] :is(.wd45-mode-art,.wd45-mode-art i,.wd45-mode-index,.wd45-mode-name) {animation:none!important;}
@@ -122,3 +123,22 @@ html[data-mode-arrival="world"] #wdWorld {animation:wd410-in .36s ease-out both;
   #wdWorld [data-world-layout="editorial"] .wd43-cover {grid-column:2;grid-row:1;aspect-ratio:1.08;}
   #wdWorld [data-world-layout]:not([data-world-layout="cinema"]) .wd43-titleplate {display:grid;justify-items:start;}
 }
+
+/* The globe fills the map frame. Only the dedicated view captures gestures. */
+#wdWorld .wd412-globe {background:transparent;isolation:isolate;}
+#wdWorld .wd412-globe canvas {
+  position:absolute;inset:0;width:100%;height:100%;
+  filter:drop-shadow(0 5px 10px #132d3c38);
+}
+#wdWorld .wd412-globe [hidden] {display:none!important;}
+#wdWorld .wd412-globe .wd40-pin {
+  --atlas-pin-size:1;
+  width:30px;height:30px;
+}
+#wdWorld .wd412-globe :is(.wd40-pin,.wd43-pin-preview)::after {background:#f0c684;border-color:#213847;}
+#wdWorld .wd412-globe :is(.wd40-pin[aria-current="true"],.wd43-pin-preview.current)::after {
+  background:#ffe4ad;box-shadow:0 0 0 4px #ffe4ad66;
+}
+#wdWorld .wd43-map-scroller {height:clamp(290px,80vw,440px);background:var(--pale);}
+#wdWorld .wd45-home-map .wd412-globe {height:clamp(165px,48vw,245px);aspect-ratio:auto;background:var(--pale);}
+#wdWorld .wd46-arrival-art .wd412-globe {width:100%;left:0;top:2%;aspect-ratio:1.1;}
