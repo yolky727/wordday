@@ -181,8 +181,8 @@
           tracking = true;
         }
         if (!tracking) return;
-        if (event.cancelable) event.preventDefault();
         move();
+        if (dragged && event.cancelable) event.preventDefault();
       },{passive:false});
       for (const name of ['touchend','touchcancel']) viewport.addEventListener(name,event => {
         for (const touch of event.changedTouches) finish(touch.identifier);
@@ -190,12 +190,16 @@
       viewport.addEventListener('pointerdown',event => {
         if (event.pointerType === 'touch' || event.button !== 0) return;
         start(event.pointerId,event.clientX,event.clientY);
-        viewport.setPointerCapture?.(event.pointerId);
       });
       viewport.addEventListener('pointermove',event => {
         if (event.pointerType === 'touch' || !pointers.has(event.pointerId)) return;
         pointers.set(event.pointerId,[event.clientX,event.clientY]);
+        const wasDragging = dragged;
         move();
+        if (!wasDragging && dragged) viewport.setPointerCapture?.(event.pointerId);
+      });
+      viewport.addEventListener('pointerleave',event => {
+        if (event.pointerType !== 'touch' && !viewport.hasPointerCapture?.(event.pointerId)) finish(event.pointerId);
       });
       for (const name of ['pointerup','pointercancel','lostpointercapture']) viewport.addEventListener(name,event => {
         if (event.pointerType !== 'touch') finish(event.pointerId);
